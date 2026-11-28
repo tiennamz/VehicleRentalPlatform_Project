@@ -1,0 +1,202 @@
+/* =========================================================
+   VRP-Go - FR-37 Form cấu hình tham số hệ thống (trang độc lập)
+   ========================================================= */
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap');
+
+:root {
+    --primary: #079b70;
+    --primary-dark: #0f4c36;
+    --primary-light: #e9f8f1;
+    --mint: #10b981;
+    --text: #14243a;
+    --muted: #718096;
+    --border: #e2e8f0;
+    --white: #ffffff;
+    --danger: #dc2626;
+    --shadow: 0 10px 30px rgba(10, 45, 32, .08);
+}
+
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    font-family: "Be Vietnam Pro", "Segoe UI", Arial, sans-serif;
+    color: var(--text);
+    background: #f4f6f5;
+    font-size: 14px;
+    line-height: 1.6;
+}
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 3px solid rgba(16, 185, 129, .3);
+    outline-offset: 2px;
+}
+
+/* ---------- HEADER ---------- */
+.cfg-header {
+    position: sticky; top: 0; z-index: 100;
+    background: var(--primary-dark); color: #fff;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .12);
+}
+.cfg-header-inner {
+    width: min(1180px, calc(100% - 40px)); min-height: 64px; margin: 0 auto;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+}
+.cfg-logo { font-size: 24px; font-weight: 800; letter-spacing: -.5px; white-space: nowrap; }
+.cfg-logo span { color: var(--mint); }
+.cfg-header-right { display: flex; align-items: center; gap: 14px; }
+.cfg-role { font-size: 11px; font-weight: 700; letter-spacing: .8px; color: #a7f3d0; }
+.cfg-avatar {
+    width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+    background: #145a43; border: 1px solid #059669; font-size: 12px; font-weight: 700;
+}
+
+.cfg-page { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }
+
+/* ---------- PAGE HEADING ---------- */
+.cfg-page-heading {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 18px; flex-wrap: wrap; margin-bottom: 22px;
+}
+.eyebrow { display: block; color: var(--primary); font-size: 11px; font-weight: 800; letter-spacing: 1.2px; }
+.cfg-page-heading h1 { font-size: 30px; line-height: 1.25; margin: 6px 0; font-weight: 800; }
+.cfg-page-heading p { color: var(--muted); max-width: 720px; margin: 0; }
+
+.cfg-save-state {
+    display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
+    padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    background: #e7f7ef; color: #047857; border: 1px solid #bbf7d0;
+}
+.cfg-save-state.unsaved { background: #fff7ed; color: #b45309; border-color: #fed7aa; }
+.cfg-state-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+/* ---------- LAYOUT ---------- */
+.cfg-layout { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 20px; align-items: start; }
+.cfg-sections {
+    position: sticky; top: 86px; display: flex; flex-direction: column; gap: 4px;
+    background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 10px;
+    box-shadow: var(--shadow);
+}
+.cfg-section-btn {
+    display: flex; align-items: center; gap: 9px; width: 100%; text-align: left;
+    padding: 10px 11px; border: 0; border-radius: 9px; background: transparent;
+    color: #56645d; font-size: 13px; font-weight: 600; transition: background .18s, color .18s;
+}
+.cfg-section-btn span { font-size: 15px; width: 18px; text-align: center; }
+.cfg-section-btn:hover { background: #f1f7f4; color: var(--primary); }
+.cfg-section-btn.active { background: var(--primary-light); color: var(--primary); box-shadow: inset 3px 0 0 var(--primary); }
+.cfg-content { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+/* ---------- CARD ---------- */
+.cfg-card {
+    background: #fff; border: 1px solid var(--border); border-radius: 14px;
+    padding: 22px 24px; box-shadow: var(--shadow); scroll-margin-top: 86px;
+}
+.cfg-card-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    padding-bottom: 14px; margin-bottom: 18px; border-bottom: 1px solid var(--border);
+}
+.cfg-card-head h2 { margin: 0 0 3px; font-size: 17px; font-weight: 700; }
+.cfg-card-head p { margin: 0; color: var(--muted); font-size: 12.5px; }
+.cfg-tag { white-space: nowrap; font-size: 10.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--primary-light); color: #047857; }
+.cfg-tag.warning { background: #fff7ed; color: #b45309; }
+
+.cfg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 22px; }
+.cfg-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cfg-field-full { grid-column: 1 / -1; }
+.cfg-field > label:first-child { font-size: 12.5px; font-weight: 700; color: #334155; }
+.cfg-field em { color: var(--danger); font-style: normal; }
+.cfg-hint { color: var(--muted); font-size: 11.5px; }
+.cfg-error { display: none; color: var(--danger); font-size: 11.5px; font-weight: 600; }
+.cfg-field.invalid .cfg-error { display: block; }
+
+.cfg-field input[type="text"],
+.cfg-field input[type="email"],
+.cfg-field input[type="number"],
+.cfg-field select,
+.cfg-field textarea {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px;
+    background: #fff; color: var(--text); font-size: 13.5px; outline: none;
+    transition: border-color .18s, box-shadow .18s;
+}
+.cfg-field textarea { resize: vertical; min-height: 74px; }
+.cfg-field input:focus, .cfg-field select:focus, .cfg-field textarea:focus {
+    border-color: var(--primary); box-shadow: 0 0 0 3px rgba(7, 155, 112, .12);
+}
+.cfg-field.invalid input, .cfg-field.invalid select, .cfg-field.invalid textarea { border-color: #f87171; background: #fffafa; }
+
+.cfg-input-unit { position: relative; }
+.cfg-input-unit input { padding-right: 66px !important; }
+.cfg-input-unit > span {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    color: var(--muted); font-size: 11.5px; font-weight: 600; pointer-events: none;
+}
+
+/* ---------- TOGGLE ---------- */
+.cfg-field-switches { gap: 10px; justify-content: center; }
+.cfg-switch { display: flex; align-items: center; gap: 11px; cursor: pointer; font-size: 13px; font-weight: 600; color: #334155; }
+.cfg-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.cfg-switch-track {
+    position: relative; flex-shrink: 0; width: 40px; height: 22px; border-radius: 999px;
+    background: #cbd5e1; transition: background .2s;
+}
+.cfg-switch-track::after {
+    content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px;
+    border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .2s;
+}
+.cfg-switch input:checked + .cfg-switch-track { background: var(--primary); }
+.cfg-switch input:checked + .cfg-switch-track::after { transform: translateX(18px); }
+.cfg-switch input:focus-visible + .cfg-switch-track { box-shadow: 0 0 0 3px rgba(7, 155, 112, .25); }
+
+/* ---------- ACTION BAR ---------- */
+.cfg-action-bar {
+    position: sticky; bottom: 0; z-index: 20; margin-top: 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    padding: 14px 18px; background: #fff; border: 1px solid var(--border); border-radius: 14px;
+    box-shadow: 0 -6px 24px rgba(10, 45, 32, .08);
+}
+.cfg-bar-info { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+.cfg-bar-icon { font-size: 15px; }
+.cfg-bar-info.dirty { color: #b45309; font-weight: 700; }
+.cfg-bar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.cfg-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 9px 14px; border-radius: 9px; border: 1px solid transparent;
+    font-size: 12.5px; font-weight: 700; transition: transform .15s, background .15s, box-shadow .15s;
+}
+.cfg-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.cfg-btn:disabled { opacity: .5; cursor: not-allowed; }
+.cfg-btn-primary { background: var(--primary); color: #fff; box-shadow: 0 4px 12px rgba(7, 155, 112, .22); }
+.cfg-btn-primary:hover:not(:disabled) { background: #068060; }
+.cfg-btn-light { background: #eef2f1; color: #334155; }
+.cfg-btn-ghost { background: #fff; border-color: var(--border); color: #334155; }
+.cfg-btn-danger { background: #fef2f2; border-color: #fecaca; color: var(--danger); }
+
+.cfg-footer-note { text-align: center; color: var(--muted); font-size: 11.5px; margin: 26px 0 0; }
+
+/* ---------- TOAST DỰ PHÒNG ---------- */
+.cfg-toast {
+    position: fixed; left: 50%; bottom: 26px; z-index: 3000; transform: translate(-50%, 16px);
+    background: var(--primary-dark); color: #fff; padding: 11px 18px; border-radius: 10px;
+    font-size: 13px; font-weight: 600; box-shadow: 0 12px 30px rgba(0,0,0,.25);
+    opacity: 0; visibility: hidden; transition: opacity .22s, transform .22s, visibility .22s;
+}
+.cfg-toast.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+
+/* ---------- RESPONSIVE ---------- */
+@media (max-width: 1100px) {
+    .cfg-layout { grid-template-columns: 1fr; }
+    .cfg-sections { position: static; flex-direction: row; flex-wrap: wrap; }
+    .cfg-section-btn { width: auto; }
+}
+@media (max-width: 720px) {
+    .cfg-page { padding: 20px 12px 40px; }
+    .cfg-grid { grid-template-columns: 1fr; }
+    .cfg-field-full { grid-column: auto; }
+    .cfg-card { padding: 18px 16px; }
+    .cfg-page-heading h1 { font-size: 24px; }
+    .cfg-role { display: none; }
+    .cfg-action-bar { align-items: stretch; }
+    .cfg-bar-actions { width: 100%; }
+    .cfg-bar-actions .cfg-btn { flex: 1; }
+}

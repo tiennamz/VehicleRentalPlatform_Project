@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VRP-Go - Cấu hình hệ thống</title>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="../css/system-config.css">
+    <script src="../js/system-config.js" defer></script>
+</head>
+
+<body>
+    <!-- Header độc lập: không liên kết tới trang nào khác -->
+    <header class="cfg-header">
+        <div class="cfg-header-inner">
+            <div class="cfg-logo">VRP - <span>Go</span></div>
+            <div class="cfg-header-right">
+                <span class="cfg-role">QUẢN TRỊ HỆ THỐNG · FR-37</span>
+                <div class="cfg-avatar">AD</div>
+            </div>
+        </div>
+    </header>
+
+    <main class="cfg-page">
+        <section class="cfg-page-heading">
+            <div>
+                <span class="eyebrow">CẤU HÌNH HỆ THỐNG</span>
+                <h1>Cấu hình tham số hệ thống</h1>
+                <p>Thiết lập các tham số vận hành, chính sách thuê, bảo mật và thông báo cho toàn hệ thống VRP-Go.</p>
+            </div>
+            <div class="cfg-save-state saved" id="saveState">
+                <span class="cfg-state-dot"></span>
+                <span id="saveStateText">Đã lưu cấu hình</span>
+            </div>
+        </section>
+
+        <form id="systemConfigForm" novalidate>
+            <div class="cfg-layout">
+                <nav class="cfg-sections" id="sectionNav" aria-label="Nhóm cấu hình">
+                    <button type="button" class="cfg-section-btn active" data-target="sec-general"><span>🏢</span> Thông tin hệ thống</button>
+                    <button type="button" class="cfg-section-btn" data-target="sec-rental"><span>🏍️</span> Tham số thuê xe</button>
+                    <button type="button" class="cfg-section-btn" data-target="sec-policy"><span>📜</span> Hủy &amp; hoàn tiền</button>
+                    <button type="button" class="cfg-section-btn" data-target="sec-security"><span>🔐</span> Bảo mật &amp; đăng nhập</button>
+                    <button type="button" class="cfg-section-btn" data-target="sec-notify"><span>🔔</span> Thông báo</button>
+                    <button type="button" class="cfg-section-btn" data-target="sec-payment"><span>💳</span> Thanh toán &amp; hóa đơn</button>
+                    <button type="button" class="cfg-section-btn" data-target="sec-advanced"><span>🛠️</span> Bảo trì &amp; nâng cao</button>
+                </nav>
+
+                <div class="cfg-content">
+                    <!-- 1. THÔNG TIN HỆ THỐNG -->
+                    <section class="cfg-card" id="sec-general">
+                        <div class="cfg-card-head">
+                            <div><h2>🏢 Thông tin hệ thống</h2><p>Thông tin hiển thị trên giao diện và biên lai của người dùng.</p></div>
+                            <span class="cfg-tag">Bắt buộc</span>
+                        </div>
+                        <div class="cfg-grid">
+                            <div class="cfg-field">
+                                <label for="sysName">Tên hệ thống <em>*</em></label>
+                                <input type="text" id="sysName" name="sysName" placeholder="VRP-Go">
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field">
+                                <label for="storeName">Tên cửa hàng chính <em>*</em></label>
+                                <input type="text" id="storeName" name="storeName" placeholder="Cửa hàng Minh Thư">
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field">
+                                <label for="contactEmail">Email liên hệ <em>*</em></label>
+                                <input type="email" id="contactEmail" name="contactEmail" placeholder="support@vrpgo.vn">
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field">
+                                <label for="hotline">Hotline hỗ trợ <em>*</em></label>
+                                <input type="text" id="hotline" name="hotline" placeholder="1900 1234">
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field">
+                                <label for="timezone">Múi giờ</label>
+                                <select id="timezone" name="timezone">
+                                    <option value="Asia/Ho_Chi_Minh">(UTC+7) Hồ Chí Minh</option>
+                                    <option value="Asia/Hanoi">(UTC+7) Hà Nội</option>
+                                    <option value="UTC">UTC</option>
+                                </select>
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field">
+                                <label for="language">Ngôn ngữ mặc định</label>
+                                <select id="language" name="language">
+                                    <option value="vi">Tiếng Việt</option>
+                                    <option value="en">English</option>
+                                </select>
+                                <small class="cfg-error"></small>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 2. THAM SỐ THUÊ XE -->
+                    <section class="cfg-card" id="sec-rental">
+                        <div class="cfg-card-head">
+                            <div><h2>🏍️ Tham số thuê xe</h2><p>Điều chỉnh tiền cọc, thời gian giữ xe và giới hạn thuê.</p></div>
+                        </div>
+                        <div class="cfg-grid">
+                            <div class="cfg-field">
+                                <label for="depositPercent">Tỷ lệ tiền cọc (%) <em>*</em></label>
+                                <div class="cfg-input-unit"><input type="number" id="depositPercent" name="depositPercent" min="0" max="100"><span>%</span></div>
+                                <small class="cfg-hint">Phần trăm tổng giá trị đơn thuê. Từ 0 đến 100.</small>
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field">
+                                <label for="holdMinutes">Thời gian giữ xe (phút) <em>*</em></label>
+                                <div class="cfg-input-unit"><input type="number" id="holdMinutes" name="holdMinutes" min="1" max="1440"><span>phút</span></div>
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field">
+                                <label for="minDeposit">Tiền cọc tối thiểu (đ)</label>
+                                <div class="cfg-input-unit"><input type="number" id="minDeposit" name="minDeposit" min="0" step="10000"><span>đ</span></div>
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field">
+                                <label for="maxDeposit">Tiền cọc tối đa (đ)</label>
+                                <div class="cfg-input-unit"><input type="number" id="maxDeposit" name="maxDeposit" min="0" step="10000"><span>đ</span></div>
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field">
+                                <label for="maxRentalDays">Số ngày thuê tối đa <em>*</em></label>
+                                <div class="cfg-input-unit"><input type="number" id="maxRentalDays" name="maxRentalDays" min="1" max="365"><span>ngày</span></div>
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field">
+                                <label for="deliveryFee">Phí giao xe mặc định (đ)</label>
+                                <div class="cfg-input-unit"><input type="number" id="deliveryFee" name="deliveryFee" min="0" step="5000"><span>đ</span></div>
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field">
+                                <label for="lateFeePerDay">Phí trả trễ (đ/ngày)</label>
+                                <div class="cfg-input-unit"><input type="number" id="lateFeePerDay" name="lateFeePerDay" min="0" step="5000"><span>đ</span></div>
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field cfg-field-switches">
+                                <label class="cfg-switch"><input type="checkbox" id="allowMultiVehicle" name="allowMultiVehicle"><span class="cfg-switch-track"></span><span class="cfg-switch-text">Cho phép thuê nhiều xe trong một đơn</span></label>
+                                <label class="cfg-switch"><input type="checkbox" id="requireDeposit" name="requireDeposit"><span class="cfg-switch-track"></span><span class="cfg-switch-text">Bắt buộc thanh toán cọc trước khi giữ xe</span></label>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 3. HỦY & HOÀN TIỀN -->
+                    <section class="cfg-card" id="sec-policy">
+                        <div class="cfg-card-head">
+                            <div><h2>📜 Chính sách hủy &amp; hoàn tiền</h2><p>Áp dụng tự động khi khách hủy đơn thuê.</p></div>
+                        </div>
+                        <div class="cfg-grid">
+                            <div class="cfg-field">
+                                <label for="freeCancelHours">Hủy miễn phí trước (giờ) <em>*</em></label>
+                                <div class="cfg-input-unit"><input type="number" id="freeCancelHours" name="freeCancelHours" min="0" max="720"><span>giờ</span></div>
+                                <small class="cfg-hint">Hoàn 100% tiền cọc nếu hủy trước giờ nhận xe.</small>
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field">
+                                <label for="halfRefundHours">Hủy hoàn 50% trước (giờ) <em>*</em></label>
+                                <div class="cfg-input-unit"><input type="number" id="halfRefundHours" name="halfRefundHours" min="0" max="720"><span>giờ</span></div>
+                                <small class="cfg-hint">Phải nhỏ hơn mốc hủy miễn phí.</small>
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field cfg-field-switches">
+                                <label class="cfg-switch"><input type="checkbox" id="autoRefund" name="autoRefund"><span class="cfg-switch-track"></span><span class="cfg-switch-text">Tự động hoàn tiền về phương thức thanh toán</span></label>
+                                <label class="cfg-switch"><input type="checkbox" id="notifyCancel" name="notifyCancel"><span class="cfg-switch-track"></span><span class="cfg-switch-text">Gửi thông báo xác nhận hủy cho khách hàng</span></label>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 4. BẢO MẬT -->
+                    <section class="cfg-card" id="sec-security">
+                        <div class="cfg-card-head">
+                            <div><h2>🔐 Bảo mật &amp; đăng nhập</h2><p>Quy tắc đăng nhập và phiên làm việc cho admin, nhân viên, khách hàng.</p></div>
+                        </div>
+                        <div class="cfg-grid">
+                            <div class="cfg-field">
+                                <label for="sessionTimeout">Thời gian hết hạn phiên (phút) <em>*</em></label>
+                                <div class="cfg-input-unit"><input type="number" id="sessionTimeout" name="sessionTimeout" min="1" max="480"><span>phút</span></div>
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field">
+                                <label for="maxLoginAttempts">Số lần đăng nhập sai tối đa <em>*</em></label>
+                                <div class="cfg-input-unit"><input type="number" id="maxLoginAttempts" name="maxLoginAttempts" min="1" max="20"><span>lần</span></div>
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field">
+                                <label for="minPasswordLength">Độ dài mật khẩu tối thiểu <em>*</em></label>
+                                <div class="cfg-input-unit"><input type="number" id="minPasswordLength" name="minPasswordLength" min="6" max="64"><span>ký tự</span></div>
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field">
+                                <label for="ipWhitelist">IP được phép truy cập admin</label>
+                                <input type="text" id="ipWhitelist" name="ipWhitelist" placeholder="Để trống = cho phép tất cả">
+                                <small class="cfg-hint">Phân cách nhiều IP bằng dấu phẩy.</small>
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field cfg-field-switches">
+                                <label class="cfg-switch"><input type="checkbox" id="requireEmailVerify" name="requireEmailVerify"><span class="cfg-switch-track"></span><span class="cfg-switch-text">Yêu cầu xác thực email khi đăng ký</span></label>
+                                <label class="cfg-switch"><input type="checkbox" id="enable2fa" name="enable2fa"><span class="cfg-switch-track"></span><span class="cfg-switch-text">Bật xác thực hai yếu tố (2FA) cho admin</span></label>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 5. THÔNG BÁO -->
+                    <section class="cfg-card" id="sec-notify">
+                        <div class="cfg-card-head">
+                            <div><h2>🔔 Thông báo</h2><p>Chọn kênh gửi thông báo tự động cho khách hàng và cửa hàng.</p></div>
+                        </div>
+                        <div class="cfg-grid">
+                            <div class="cfg-field">
+                                <label for="fromEmail">Email gửi thông báo <em>*</em></label>
+                                <input type="email" id="fromEmail" name="fromEmail" placeholder="noreply@vrpgo.vn">
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field">
+                                <label for="reminderHours">Nhắc trước giờ nhận xe (giờ) <em>*</em></label>
+                                <div class="cfg-input-unit"><input type="number" id="reminderHours" name="reminderHours" min="1" max="168"><span>giờ</span></div>
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field cfg-field-switches">
+                                <label class="cfg-switch"><input type="checkbox" id="notifyEmail" name="notifyEmail"><span class="cfg-switch-track"></span><span class="cfg-switch-text">Gửi qua email</span></label>
+                                <label class="cfg-switch"><input type="checkbox" id="notifySms" name="notifySms"><span class="cfg-switch-track"></span><span class="cfg-switch-text">Gửi qua SMS</span></label>
+                                <label class="cfg-switch"><input type="checkbox" id="notifyZalo" name="notifyZalo"><span class="cfg-switch-track"></span><span class="cfg-switch-text">Gửi qua Zalo OA</span></label>
+                                <label class="cfg-switch"><input type="checkbox" id="reminderBeforePickup" name="reminderBeforePickup"><span class="cfg-switch-track"></span><span class="cfg-switch-text">Bật nhắc lịch nhận xe tự động</span></label>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 6. THANH TOÁN -->
+                    <section class="cfg-card" id="sec-payment">
+                        <div class="cfg-card-head">
+                            <div><h2>💳 Thanh toán &amp; hóa đơn</h2><p>Cổng thanh toán mặc định, thuế và định dạng hóa đơn.</p></div>
+                        </div>
+                        <div class="cfg-grid">
+                            <div class="cfg-field">
+                                <label for="defaultGateway">Cổng thanh toán mặc định</label>
+                                <select id="defaultGateway" name="defaultGateway">
+                                    <option value="local">Cổng thanh toán nội địa</option>
+                                    <option value="momo">Ví MoMo</option>
+                                    <option value="cod">Thanh toán khi nhận xe</option>
+                                </select>
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field">
+                                <label for="vatPercent">Thuế VAT (%)</label>
+                                <div class="cfg-input-unit"><input type="number" id="vatPercent" name="vatPercent" min="0" max="100"><span>%</span></div>
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field">
+                                <label for="invoicePrefix">Tiền tố số hóa đơn</label>
+                                <input type="text" id="invoicePrefix" name="invoicePrefix" placeholder="VRP">
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field cfg-field-switches">
+                                <label class="cfg-switch"><input type="checkbox" id="allowCod" name="allowCod"><span class="cfg-switch-track"></span><span class="cfg-switch-text">Cho phép thanh toán khi nhận xe</span></label>
+                                <label class="cfg-switch"><input type="checkbox" id="vatEnabled" name="vatEnabled"><span class="cfg-switch-track"></span><span class="cfg-switch-text">Áp dụng VAT vào hóa đơn</span></label>
+                                <label class="cfg-switch"><input type="checkbox" id="eInvoice" name="eInvoice"><span class="cfg-switch-track"></span><span class="cfg-switch-text">Xuất hóa đơn điện tử tự động</span></label>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 7. BẢO TRÌ -->
+                    <section class="cfg-card" id="sec-advanced">
+                        <div class="cfg-card-head">
+                            <div><h2>🛠️ Bảo trì &amp; nâng cao</h2><p>Chế độ bảo trì, giới hạn tải ảnh và nhật ký hệ thống.</p></div>
+                            <span class="cfg-tag warning">Cẩn trọng</span>
+                        </div>
+                        <div class="cfg-grid">
+                            <div class="cfg-field">
+                                <label for="maxUploadMb">Giới hạn tải ảnh (MB) <em>*</em></label>
+                                <div class="cfg-input-unit"><input type="number" id="maxUploadMb" name="maxUploadMb" min="1" max="50"><span>MB</span></div>
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field">
+                                <label for="logLevel">Mức độ ghi nhật ký</label>
+                                <select id="logLevel" name="logLevel">
+                                    <option value="error">Chỉ lỗi</option>
+                                    <option value="warning">Cảnh báo</option>
+                                    <option value="info">Thông tin (khuyến nghị)</option>
+                                    <option value="debug">Debug</option>
+                                </select>
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field cfg-field-full">
+                                <label for="maintenanceMessage">Thông báo bảo trì</label>
+                                <textarea id="maintenanceMessage" name="maintenanceMessage" rows="3" placeholder="Hệ thống đang bảo trì, vui lòng thử lại sau 30 phút."></textarea>
+                                <small class="cfg-hint">Hiển thị cho người dùng khi bật chế độ bảo trì.</small>
+                                <small class="cfg-error"></small>
+                            </div>
+                            <div class="cfg-field cfg-field-switches">
+                                <label class="cfg-switch"><input type="checkbox" id="maintenanceMode" name="maintenanceMode"><span class="cfg-switch-track"></span><span class="cfg-switch-text">Bật chế độ bảo trì (tạm ngưng đặt xe)</span></label>
+                                <label class="cfg-switch"><input type="checkbox" id="autoBackup" name="autoBackup"><span class="cfg-switch-track"></span><span class="cfg-switch-text">Tự động sao lưu cấu hình mỗi ngày</span></label>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+
+            <div class="cfg-action-bar">
+                <div class="cfg-bar-info"><span class="cfg-bar-icon">ℹ️</span><span id="cfgChangeInfo">Chưa có thay đổi</span></div>
+                <div class="cfg-bar-actions">
+                    <button type="button" class="cfg-btn cfg-btn-ghost" id="exportBtn">⬇ Xuất JSON</button>
+                    <button type="button" class="cfg-btn cfg-btn-light" id="validateBtn">✓ Kiểm tra</button>
+                    <button type="button" class="cfg-btn cfg-btn-danger" id="resetBtn">↺ Khôi phục mặc định</button>
+                    <button type="submit" class="cfg-btn cfg-btn-primary" id="saveBtn" disabled>💾 Lưu cấu hình</button>
+                </div>
+            </div>
+        </form>
+
+        <p class="cfg-footer-note">© 2026 VRP/Go · Trang cấu hình độc lập · FR-37</p>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</body>
+
+</html>
