@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VRP-Go - Đánh giá &amp; Phản hồi</title>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="../css/review-feedback.css">
+    <script src="../js/review-feedback.js" defer></script>
+</head>
+
+<body>
+    <!-- Header độc lập: không liên kết tới trang nào khác -->
+    <header class="rf-header">
+        <div class="rf-header-inner">
+            <div class="rf-logo">VRP - <span>Go</span></div>
+            <div class="rf-header-right">
+                <span class="rf-role">KHÁCH HÀNG · FR-30 / FR-31</span>
+                <div class="rf-avatar">KH</div>
+            </div>
+        </div>
+    </header>
+
+    <main class="rf-page">
+        <section class="rf-page-heading">
+            <div>
+                <span class="eyebrow">ĐÁNH GIÁ &amp; PHẢN HỒI</span>
+                <h1>Chia sẻ trải nghiệm thuê xe</h1>
+                <p>Chấm sao, viết nhận xét về chuyến thuê của bạn và theo dõi phản hồi từ cửa hàng.</p>
+            </div>
+            <div class="rf-summary-pill"><i class="fa-regular fa-star"></i><span id="summaryScore">4.5</span><small>/ 5 · <span id="summaryCount">2</span> đánh giá</small></div>
+        </section>
+
+        <div class="rf-layout">
+            <!-- ============ FR-30: FORM CHẤM SAO & NHẬN XÉT ============ -->
+            <section class="rf-card rf-form-card" id="reviewFormCard">
+                <div class="rf-card-head">
+                    <div>
+                        <span class="rf-step">FR-30</span>
+                        <h2>Đánh giá trải nghiệm của bạn</h2>
+                        <p>Thông tin đơn thuê được hiển thị để bạn đối chiếu trước khi gửi đánh giá.</p>
+                    </div>
+                </div>
+
+                <div class="rf-order-info">
+                    <div><span>Mã đơn thuê</span><strong>VRP-2026-1128</strong></div>
+                    <div><span>Cửa hàng</span><strong>Minh Thư · Tây Hồ</strong></div>
+                    <div><span>Xe thuê</span><strong>Honda Vision B 2024</strong></div>
+                    <div><span>Ngày thuê</span><strong>26/11/2026</strong></div>
+                </div>
+
+                <form id="reviewForm" novalidate>
+                    <fieldset class="rf-field rf-rating-field">
+                        <legend>Đánh giá tổng thể <em>*</em></legend>
+                        <div class="rf-stars" id="starRating" role="radiogroup" aria-label="Đánh giá tổng thể">
+                            <label class="rf-star" data-value="1"><input type="radio" name="rating" value="1"><span aria-hidden="true">★</span><span class="sr-only">1 sao</span></label>
+                            <label class="rf-star" data-value="2"><input type="radio" name="rating" value="2"><span aria-hidden="true">★</span><span class="sr-only">2 sao</span></label>
+                            <label class="rf-star" data-value="3"><input type="radio" name="rating" value="3"><span aria-hidden="true">★</span><span class="sr-only">3 sao</span></label>
+                            <label class="rf-star" data-value="4"><input type="radio" name="rating" value="4"><span aria-hidden="true">★</span><span class="sr-only">4 sao</span></label>
+                            <label class="rf-star" data-value="5"><input type="radio" name="rating" value="5"><span aria-hidden="true">★</span><span class="sr-only">5 sao</span></label>
+                        </div>
+                        <div class="rf-rating-caption"><span id="ratingText">Chưa chọn đánh giá</span></div>
+                        <small class="rf-error" id="ratingError"></small>
+                    </fieldset>
+
+                    <div class="rf-field">
+                        <label>Điểm nổi bật <span class="rf-optional">(chọn nhiều)</span></label>
+                        <div class="rf-chips" id="tagChips">
+                            <button type="button" class="rf-chip" data-tag="Xe sạch sẽ" aria-pressed="false">🚿 Xe sạch sẽ</button>
+                            <button type="button" class="rf-chip" data-tag="Giao xe đúng giờ" aria-pressed="false">⏰ Giao xe đúng giờ</button>
+                            <button type="button" class="rf-chip" data-tag="Nhân viên thân thiện" aria-pressed="false">🙂 Nhân viên thân thiện</button>
+                            <button type="button" class="rf-chip" data-tag="Thủ tục nhanh" aria-pressed="false">⚡ Thủ tục nhanh</button>
+                            <button type="button" class="rf-chip" data-tag="Giá hợp lý" aria-pressed="false">💰 Giá hợp lý</button>
+                            <button type="button" class="rf-chip" data-tag="Hợp đồng rõ ràng" aria-pressed="false">📄 Hợp đồng rõ ràng</button>
+                        </div>
+                    </div>
+
+                    <div class="rf-field">
+                        <label for="reviewerName">Tên hiển thị <em>*</em></label>
+                        <input type="text" id="reviewerName" maxlength="40" placeholder="Ví dụ: Nguyễn Văn A" autocomplete="name">
+                        <small class="rf-error" id="reviewerNameError"></small>
+                    </div>
+
+                    <div class="rf-field">
+                        <label for="reviewText">Nhận xét của bạn <em>*</em></label>
+                        <textarea id="reviewText" maxlength="500" rows="5" placeholder="Hãy chia sẻ về tình trạng xe, quy trình giao nhận, thái độ nhân viên và trải nghiệm tổng thể..."></textarea>
+                        <div class="rf-field-meta">
+                            <small class="rf-error" id="reviewTextError"></small>
+                            <small class="rf-counter" id="charCounter">0 / 500</small>
+                        </div>
+                    </div>
+
+                    <div class="rf-field">
+                        <label>Ảnh minh họa <span class="rf-optional">(tối đa 3 ảnh)</span></label>
+                        <input type="file" id="photoInput" accept="image/*" multiple hidden>
+                        <div class="rf-photo-list" id="photoList">
+                            <button type="button" class="rf-photo-add" id="photoAddBtn"><i class="fa-solid fa-plus"></i> Thêm ảnh</button>
+                        </div>
+                        <small class="rf-hint">JPEG/PNG, mỗi ảnh tối đa 2MB. Ảnh chỉ xem trước trong bản mô phỏng.</small>
+                    </div>
+
+                    <label class="rf-check">
+                        <input type="checkbox" id="showName" checked>
+                        <span>Hiện tên công khai trên đánh giá</span>
+                    </label>
+
+                    <div class="rf-form-actions">
+                        <button type="button" class="rf-btn rf-btn-ghost" id="clearBtn"><i class="fa-solid fa-rotate-left"></i> Xóa form</button>
+                        <button type="submit" class="rf-btn rf-btn-primary" id="submitReviewBtn"><i class="fa-solid fa-paper-plane"></i> Gửi đánh giá</button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- ============ FR-31: KHUNG PHẢN HỒI CỦA CỬA HÀNG ============ -->
+            <aside class="rf-card rf-feedback-card" id="feedbackCard">
+                <div class="rf-card-head">
+                    <div>
+                        <span class="rf-step">FR-31</span>
+                        <h2>Khung phản hồi của cửa hàng</h2>
+                        <p>Đánh giá từ khách hàng và câu trả lời từ cửa hàng.</p>
+                    </div>
+                    <span class="rf-count" id="reviewCount">0 đánh giá</span>
+                </div>
+
+                <div class="rf-filters" id="filterBar" role="group" aria-label="Lọc đánh giá">
+                    <button type="button" class="rf-filter active" data-filter="all">Tất cả</button>
+                    <button type="button" class="rf-filter" data-filter="pending">Chưa phản hồi</button>
+                    <button type="button" class="rf-filter" data-filter="replied">Đã phản hồi</button>
+                </div>
+
+                <div class="rf-review-list" id="reviewList"></div>
+
+                <div class="rf-reply-box" id="replyBox" hidden>
+                    <div class="rf-reply-head">
+                        <span id="replyTarget">Phản hồi đánh giá</span>
+                        <button type="button" id="replyClose" aria-label="Đóng khung phản hồi"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <textarea id="replyText" maxlength="300" rows="3" placeholder="Viết phản hồi từ cửa hàng (tối thiểu 5 ký tự)..."></textarea>
+                    <small class="rf-error" id="replyError"></small>
+                    <div class="rf-reply-actions">
+                        <small class="rf-counter" id="replyCounter">0 / 300</small>
+                        <button type="button" class="rf-btn rf-btn-primary rf-btn-sm" id="sendReplyBtn"><i class="fa-solid fa-reply"></i> Gửi phản hồi</button>
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        <p class="rf-footer-note">© 2026 VRP/Go · FR-30 / FR-31 · Trang đánh giá độc lập</p>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</body>
+
+</html>
