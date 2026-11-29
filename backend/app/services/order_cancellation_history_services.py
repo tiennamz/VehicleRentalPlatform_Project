@@ -15,6 +15,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.models.city import City
+from app.models.image import Image
 from app.models.order import Order
 from app.models.store import Store
 from app.models.transaction import Transaction
@@ -196,6 +197,14 @@ def serialize_customer_order(db: Session, order: Order, now_utc: Optional[dateti
     if vehicle:
         vehicle_name = " ".join(p for p in [vehicle.brand, vehicle.model] if p).strip() or (vehicle.type or f"Xe #{vehicle.vehicle_id}")
 
+    image_row = (
+        db.query(Image)
+        .filter(Image.vehicle_id == order.vehicle_id)
+        .order_by(Image.image_id.asc())
+        .first()
+    )
+    vehicle_image = image_row.img_url if image_row else None
+
     can_cancel = order.order_status not in NON_CANCELLABLE_STATUSES
     preview = (
         calculate_refund_br04(
@@ -216,6 +225,8 @@ def serialize_customer_order(db: Session, order: Order, now_utc: Optional[dateti
         "vehicle_id": order.vehicle_id,
         "vehicle_name": vehicle_name,
         "vehicle_type": vehicle.type if vehicle else None,
+        "vehicle_image": vehicle_image,
+        "image_url": vehicle_image,
         "store_id": store.store_id if store else None,
         "store_name": store.store_name if store else None,
         "city_name": city.city_name if city else None,

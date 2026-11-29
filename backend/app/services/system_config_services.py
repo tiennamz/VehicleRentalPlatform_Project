@@ -18,7 +18,7 @@ from app.schemas.system_config_schemas import SystemConfigUpdateSchema
 
 DEFAULT_SYSTEM_CONFIG: Dict[str, tuple[str, str]] = {
     "commission_rate": ("12.00", "Tỷ lệ hoa hồng nền tảng (%) tính trên tiền thuê xe"),
-    "hold_time_minutes": ("15", "Thời gian giữ chỗ / hạn cửa hàng xác nhận đơn (phút)"),
+    "hold_time_minutes": ("30", "Thời gian giữ chỗ / hạn cửa hàng xác nhận đơn (phút)"),
     "cancel_full_refund_hours": ("24.00", "Số giờ tối thiểu trước khi nhận xe để được hoàn cọc mức cao nhất"),
     "cancel_full_refund_rate": ("100.00", "Tỷ lệ hoàn cọc (%) khi hủy trước mốc hoàn toàn phần"),
     "cancel_partial_refund_hours": ("6.00", "Số giờ tối thiểu trước khi nhận xe để được hoàn cọc một phần"),

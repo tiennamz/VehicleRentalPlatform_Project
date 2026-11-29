@@ -21,6 +21,7 @@ from app.routers.reconciliation_routers import router as reconciliation_routers
 from app.routers.favorite_vehicle_routers import router as favorite_vehicle_router
 from app.routers.system_config_routers import router as system_config_routers
 from app.routers.city_analytics_routers import router as city_analytics_routers
+from app.routers.store_user_management_routers import router as store_user_management_routers
 from app.services.order_expiration_services import auto_cancel_expired_orders
 import time
 
@@ -131,4 +132,8 @@ app.include_router(store_order_confirmation_routers)
 app.include_router(favorite_vehicle_router)
 app.include_router(system_config_routers)
 app.include_router(city_analytics_routers)
+<<<<<<< Updated upstream
 app.include_router(payment_router)
+=======
+app.include_router(store_user_management_routers)
+>>>>>>> Stashed changes

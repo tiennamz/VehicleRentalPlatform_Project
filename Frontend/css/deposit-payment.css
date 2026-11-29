@@ -73,11 +73,49 @@ button {
 
 .logo {
     flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
     color: #fff;
     font-size: 24px;
     font-weight: 800;
     letter-spacing: -0.5px;
     white-space: nowrap;
+    text-decoration: none;
+}
+
+.logo-mark {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #06110c;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    overflow: hidden;
+    box-shadow: 0 4px 14px rgba(34, 197, 94, 0.4);
+    border: 1px solid rgba(134, 239, 172, 0.35);
+}
+
+.logo-mark img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.logo-text {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0;
+}
+
+.logo .vrp {
+    color: var(--mint-light, #86efac);
+}
+
+.logo .go {
+    color: #ffffff;
 }
 
 .logo span {
@@ -1058,4 +1096,188 @@ button {
         font-size: 10px;
     }
 }
+
+/* PayOS QR Payment Modal */
+.payos-qr-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 36, 28, 0.65);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 1000;
+}
+
+.payos-qr-overlay.show {
+    display: flex;
+}
+
+.payos-qr-modal {
+    position: relative;
+    width: min(460px, 100%);
+    background: #fff;
+    border-radius: 20px;
+    padding: 28px 24px 24px;
+    box-shadow: 0 24px 60px rgba(8, 35, 25, 0.28);
+    text-align: center;
+    max-height: 92vh;
+    overflow-y: auto;
+}
+
+.payos-qr-modal h2 {
+    font-size: 20px;
+    color: var(--text);
+    margin: 4px 0 6px;
+}
+
+.payos-qr-subtitle {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 16px;
+}
+
+.payos-qr-box {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    background: #ffffff;
+    border: 2px solid #d1fae5;
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(7, 155, 112, 0.12);
+    margin-bottom: 14px;
+}
+
+.payos-qr-box img {
+    width: 240px;
+    height: 240px;
+    display: block;
+    object-fit: contain;
+    border-radius: 8px;
+}
+
+.payos-qr-info {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: left;
+}
+
+.payos-qr-info div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+}
+
+.payos-qr-info span {
+    color: var(--muted);
+}
+
+.payos-qr-info strong {
+    color: var(--text);
+    font-weight: 700;
+    word-break: break-word;
+    text-align: right;
+}
+
+.payos-qr-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: #ecfdf5;
+    color: #047857;
+    font-size: 12.5px;
+    font-weight: 600;
+    margin-bottom: 16px;
+}
+
+.payos-qr-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.btn-qr-download {
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 11px 14px;
+    font-weight: 600;
+    font-size: 13.5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: background 0.2s ease;
+}
+
+.btn-qr-download:hover {
+    background: var(--primary-dark);
+}
+
+.btn-qr-check {
+    background: #f1f5f9;
+    color: var(--text);
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 11px 14px;
+    font-weight: 600;
+    font-size: 13.5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: background 0.2s ease;
+}
+
+.btn-qr-check:hover {
+    background: #e2e8f0;
+}
+
+.payos-checkout-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--primary);
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+.btn-qr-simulate {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    width: 100%;
+    margin-top: 12px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px dashed #f59e0b;
+    background: #fffbeb;
+    color: #b45309;
+    font-size: 13px;
+    font-weight: 600;
+    transition: background 0.2s ease;
+}
+
+.btn-qr-simulate:hover {
+    background: #fef3c7;
+}
+
+
 

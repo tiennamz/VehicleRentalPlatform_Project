@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, status, Query
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.database.database import get_db
@@ -20,6 +21,13 @@ from app.services.booking_eligibility_services import (
     calculate_order_pricing,
     create_rental_order,
     get_order_by_id,
+    get_vehicle_booked_slots,
+    pay_order_deposit,
+)
+from app.services.payos_services import (
+    check_payos_deposit_status,
+    create_payos_deposit_link,
+    process_payos_webhook,
 )
 from app.schemas.user_schemas import PersonalProfileUpdateSchema
 from app.services.user_services import get_personal_profile, update_personal_profile
@@ -187,6 +195,7 @@ def calculate_order_pricing_endpoint(
     data = {
         "vehicle_id": pricing["vehicle_id"],
         "price_id": pricing["price_id"],
+        "duration_hours": pricing["duration_hours"],
         "duration_days": pricing["duration_days"],
         "unit_price": float(pricing["unit_price"]),
         "rental_amount": float(pricing["rental_amount"]),
@@ -244,3 +253,122 @@ def get_order_endpoint(
             detail="Bạn không có quyền xem thông tin đơn thuê này.",
         )
     return create_response(request, status.HTTP_200_OK, "Lấy chi tiết đơn thuê thành công", _serialize_order(order))
+
+
+class DepositPayRequestSchema(BaseModel):
+    payment_method: Optional[str] = "Chuyển khoản ngân hàng"
+
+
+@router.post("/orders/{order_id}/pay-deposit", status_code=status.HTTP_200_OK)
+def pay_order_deposit_endpoint(
+    request: Request,
+    order_id: int,
+    payload: Optional[DepositPayRequestSchema] = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    method = payload.payment_method if payload else None
+    result = pay_order_deposit(
+        db=db,
+        order_id=order_id,
+        user_id=current_user.user_id,
+        payment_method=method,
+    )
+    order_data = _serialize_order(result["order"])
+    txn = result["transaction"]
+    order_data["transaction_code"] = txn.transaction_code
+    order_data["payment_method"] = txn.payment_method
+    order_data["paid_at"] = txn.paid_at.isoformat() if txn.paid_at else None
+    return create_response(request, status.HTTP_200_OK, "Thanh toán tiền cọc thành công", order_data)
+
+
+@router.get("/vehicles/{vehicle_id}/booked-slots", status_code=status.HTTP_200_OK)
+def get_vehicle_booked_slots_endpoint(
+    request: Request,
+    vehicle_id: int,
+    db: Session = Depends(get_db),
+):
+    slots = get_vehicle_booked_slots(db=db, vehicle_id=vehicle_id)
+    return create_response(request, status.HTTP_200_OK, "Lấy lịch đã đặt của xe thành công", slots)
+
+
+class PayosCreateRequestSchema(BaseModel):
+    return_url: Optional[str] = None
+    cancel_url: Optional[str] = None
+
+
+@router.post("/orders/{order_id}/payos/create", status_code=status.HTTP_200_OK)
+def create_payos_deposit_endpoint(
+    request: Request,
+    order_id: int,
+    payload: Optional[PayosCreateRequestSchema] = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    base_origin = str(request.base_url).rstrip("/")
+    default_return = f"{base_origin}/Frontend/pages/deposit-payment.html?payos=success&order_id={order_id}"
+    default_cancel = f"{base_origin}/Frontend/pages/deposit-payment.html?payos=cancel&order_id={order_id}"
+    return_url = (payload.return_url if payload and payload.return_url else default_return)
+    cancel_url = (payload.cancel_url if payload and payload.cancel_url else default_cancel)
+
+    result = create_payos_deposit_link(
+        db=db,
+        order_id=order_id,
+        user_id=current_user.user_id,
+        return_url=return_url,
+        cancel_url=cancel_url,
+    )
+    if result.get("already_paid"):
+        order_data = _serialize_order(result["order"])
+        txn = result["transaction"]
+        order_data["already_paid"] = True
+        order_data["transaction_code"] = txn.transaction_code
+        order_data["payment_method"] = txn.payment_method
+        order_data["paid_at"] = txn.paid_at.isoformat() if txn.paid_at else None
+        return create_response(request, status.HTTP_200_OK, "Đơn thuê đã được thanh toán cọc trước đó", order_data)
+
+    return create_response(request, status.HTTP_200_OK, "Tạo mã QR thanh toán PayOS thành công", result)
+
+
+@router.get("/orders/{order_id}/payos/status", status_code=status.HTTP_200_OK)
+def check_payos_deposit_status_endpoint(
+    request: Request,
+    order_id: int,
+    order_code: int = Query(..., description="Mã orderCode của giao dịch PayOS"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    result = check_payos_deposit_status(
+        db=db,
+        order_id=order_id,
+        user_id=current_user.user_id,
+        payos_order_code=order_code,
+    )
+    order_data = _serialize_order(result["order"])
+    response_payload = {
+        "paid": result["paid"],
+        "payos_status": result["payos_status"],
+        "order": order_data,
+    }
+    if result.get("transaction"):
+        txn = result["transaction"]
+        response_payload["transaction_code"] = txn.transaction_code
+        response_payload["payment_method"] = txn.payment_method
+        response_payload["paid_at"] = txn.paid_at.isoformat() if txn.paid_at else None
+
+    msg = (
+        "Thanh toán tiền cọc qua PayOS thành công"
+        if result["paid"]
+        else f"Trạng thái giao dịch PayOS: {result['payos_status']}"
+    )
+    return create_response(request, status.HTTP_200_OK, msg, response_payload)
+
+
+@router.post("/payments/payos-webhook", status_code=status.HTTP_200_OK)
+async def payos_webhook_endpoint(
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    payload = await request.json()
+    result = process_payos_webhook(db=db, payload=payload)
+    return {"error": 0, "message": "Ok", "data": result}

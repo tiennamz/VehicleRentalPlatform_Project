@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <script src="../js/auth-guard.js"></script>
+  <script src="../js/store-users.js" defer></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="VRP-GO - Quản lý người dùng & xét duyệt GPLX">
+  <title>VRP-GO · Quản lý người dùng</title>
+  <link rel="stylesheet" href="../css/store-rental-orders.css">
+  <style>
+    .su-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .su-stat-card {
+      background: #fff;
+      border: 1px solid var(--border, #e2ebe6);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 4px 14px rgba(13, 74, 56, 0.05);
+    }
+    .su-stat-card p {
+      font-size: 12.5px;
+      color: var(--muted, #64748b);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    .su-stat-card strong {
+      font-size: 24px;
+      color: var(--text, #14243a);
+      font-weight: 800;
+    }
+    .su-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 16px;
+      background: #fff;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid var(--border, #e2ebe6);
+    }
+    .su-toolbar input,
+    .su-toolbar select {
+      height: 38px;
+      padding: 0 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      font-size: 13.5px;
+      font-family: inherit;
+      background: #fff;
+      color: #0f172a;
+    }
+    .su-toolbar input {
+      flex: 1 1 240px;
+      min-width: 200px;
+    }
+    .su-table-card {
+      background: #fff;
+      border: 1px solid var(--border, #e2ebe6);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 4px 16px rgba(13, 74, 56, 0.06);
+    }
+    .su-table-wrap {
+      overflow-x: auto;
+    }
+    .su-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    .su-table th,
+    .su-table td {
+      padding: 13px 14px;
+      text-align: left;
+      border-bottom: 1px solid #edf2f7;
+      vertical-align: middle;
+    }
+    .su-table th {
+      background: #f8fafc;
+      color: #475569;
+      font-weight: 700;
+      font-size: 12.5px;
+      white-space: nowrap;
+    }
+    .su-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .su-pill--active { background: #dcfce7; color: #166534; }
+    .su-pill--locked { background: #fee2e2; color: #991b1b; }
+    .su-pill--pending { background: #fef3c7; color: #92400e; }
+    .su-pill--rejected { background: #ffe4e6; color: #be123c; }
+    .su-pill--none { background: #f1f5f9; color: #475569; }
+    .su-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .su-btn {
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #0f172a;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+    .su-btn:hover { background: #f8fafc; }
+    .su-btn--primary {
+      background: #079b70;
+      border-color: #079b70;
+      color: #fff;
+    }
+    .su-btn--primary:hover { background: #047857; }
+    .su-btn--danger {
+      background: #fff;
+      border-color: #ef4444;
+      color: #dc2626;
+    }
+    .su-btn--danger:hover { background: #fef2f2; }
+    .su-btn--success {
+      background: #ecfdf5;
+      border-color: #10b981;
+      color: #047857;
+    }
+    .su-btn--success:hover { background: #d1fae5; }
+    .su-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 16px;
+    }
+    .su-modal-backdrop.open { display: flex; }
+    .su-modal {
+      background: #fff;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 640px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+      padding: 22px 24px;
+    }
+    .su-modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 10px;
+    }
+    .su-modal-close {
+      border: none;
+      background: #f1f5f9;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .su-kyc-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 16px;
+      margin-bottom: 14px;
+      font-size: 13.5px;
+    }
+    .su-kyc-imgs {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin: 12px 0 16px;
+    }
+    .su-kyc-img-box {
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 8px;
+      background: #f8fafc;
+      text-align: center;
+    }
+    .su-kyc-img-box img {
+      width: 100%;
+      max-height: 170px;
+      object-fit: cover;
+      border-radius: 6px;
+      margin-top: 6px;
+    }
+    .su-reject-box {
+      width: 100%;
+      min-height: 70px;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 13px;
+      margin-top: 6px;
+    }
+    .su-modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .su-toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: #0d4a38;
+      color: #fff;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.2);
+      z-index: 10000;
+      display: none;
+    }
+    .su-toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <div class="vrp-original-header">
+    <header class="header">
+      <div class="container header-container">
+        <a href="index.html" class="logo" aria-label="VRP-GO - Trang chủ">
+          <span class="logo-text"><span class="vrp">VRP</span><span class="go">-GO</span></span>
+        </a>
+        <nav class="navbar"><ul class="nav-list">
+          <li><a href="store-dashboard.html">Trang chủ</a></li>
+          <li><a href="store-dashboard.html" class="active">Cửa hàng</a></li>
+        </ul></nav>
+        <div class="header-actions"></div>
+      </div>
+    </header>
+  </div>
+
+  <div class="vrp-shell-body">
+    <aside class="vrp-sidebar">
+      <h3>QUẢN LÝ CHỦ XE</h3>
+      <a class="vrp-menu" href="store-dashboard.html"><span>🏠</span><span>Trang chủ</span></a>
+      <a class="vrp-menu" href="vehicle-inventory.html"><span>🚗</span><span>Kho xe</span></a>
+      <a class="vrp-menu" href="store-rental-schedule.html"><span>📆</span><span>Lịch thuê</span></a>
+      <a class="vrp-menu" href="store-rental-orders.html"><span>📋</span><span>Đơn thuê</span></a>
+      <a class="vrp-menu active" href="store-users.html"><span>👥</span><span>Quản lý người dùng</span></a>
+      <a class="vrp-menu" href="revenue.html"><span>💰</span><span>Doanh thu</span></a>
+
+      <h3 class="second">GIAO DIỆN KHÁC</h3>
+      <a class="vrp-menu" href="store-operations.html"><span>⚙️</span><span>Vận hành cửa hàng</span></a>
+      <div class="vrp-sidebar-logout">
+        <button type="button" class="sidebar-logout-btn" id="sidebarLogoutBtn">
+          <span>Đăng xuất</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="vrp-shell-main">
+      <div class="vrp-page-content">
+        <section class="page-heading">
+          <div>
+            <p class="eyebrow">QUẢN LÝ NGƯỜI DÙNG</p>
+            <h1>Người dùng &amp; Xét duyệt GPLX</h1>
+            <p class="subheading">Xem danh sách tài khoản, khóa/mở khóa tài khoản và kiểm tra xét duyệt giấy phép lái xe.</p>
+          </div>
+        </section>
+
+        <section class="su-stats-grid">
+          <div class="su-stat-card"><p>Tổng người dùng</p><strong id="statTotalUsers">0</strong></div>
+          <div class="su-stat-card"><p>Đang hoạt động</p><strong id="statActiveUsers">0</strong></div>
+          <div class="su-stat-card"><p>Tài khoản đã khóa</p><strong id="statLockedUsers">0</strong></div>
+          <div class="su-stat-card"><p>GPLX chờ duyệt</p><strong id="statPendingLicenses">0</strong></div>
+          <div class="su-stat-card"><p>GPLX đã duyệt</p><strong id="statApprovedLicenses">0</strong></div>
+        </section>
+
+        <section class="su-toolbar">
+          <input type="text" id="userSearchInput" placeholder="Tìm theo họ tên, email, SĐT hoặc số GPLX...">
+          <select id="accountStatusFilter">
+            <option value="">Tất cả trạng thái tài khoản</option>
+            <option value="Hoạt động">Hoạt động</option>
+            <option value="Không hoạt động">Đã khóa (Không hoạt động)</option>
+          </select>
+          <select id="licenseStatusFilter">
+            <option value="">Tất cả trạng thái GPLX</option>
+            <option value="Đang chờ">GPLX Đang chờ duyệt</option>
+            <option value="Đã xác thực">GPLX Đã xác thực</option>
+            <option value="Bị từ chối">GPLX Bị từ chối</option>
+            <option value="Chưa nộp">Chưa nộp GPLX</option>
+          </select>
+          <button type="button" class="su-btn su-btn--primary" id="btnRefreshUsers">Làm mới</button>
+        </section>
+
+        <section class="su-table-card">
+          <div class="su-table-wrap">
+            <table class="su-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Người dùng</th>
+                  <th>Liên hệ</th>
+                  <th>Tài khoản</th>
+                  <th>Giấy phép lái xe</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="storeUsersTbody">
+                <tr><td colspan="6" style="text-align:center;padding:28px;color:#64748b;">Đang tải danh sách người dùng...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal xem & xét duyệt GPLX -->
+  <div class="su-modal-backdrop" id="licenseModalBackdrop" aria-hidden="true">
+    <div class="su-modal" role="dialog" aria-modal="true" aria-labelledby="licenseModalTitle">
+      <div class="su-modal-head">
+        <h2 id="licenseModalTitle" style="font-size:18px;margin:0;">Chi tiết Giấy phép lái xe</h2>
+        <button type="button" class="su-modal-close" id="btnCloseLicenseModal">×</button>
+      </div>
+      <div id="licenseModalBody"></div>
+    </div>
+  </div>
+
+  <div class="su-toast" id="suToast"></div>
+</body>
+</html>

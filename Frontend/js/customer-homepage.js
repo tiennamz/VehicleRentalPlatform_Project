@@ -265,7 +265,7 @@ if (vehicleSection) {
                     <p class="vehicle-price">${esc(priceStr)} <span>/ giờ</span></p>
                     <div class="vehicle-actions">
                       <a href="#chi-tiet-xe" class="btn btn-outline btn-detail-vrp" style="padding:8px 12px;font-size:12.5px">Chi tiết</a>
-                      <a href="weekly-vehicle-schedule.html?xe=${encodeURIComponent(fullName)}" class="btn btn-rent">Thuê xe</a>
+                      <a href="weekly-vehicle-schedule.html?xe=${encodeURIComponent(fullName)}&vehicle_id=${encodeURIComponent(v.vehicle_id || "")}" class="btn btn-rent">Thuê xe</a>
                     </div>
                   </div>
                 </div>
@@ -274,6 +274,7 @@ if (vehicleSection) {
         vehicleGrid.hidden = false;
         emptyMessage.hidden = items.length > 0;
         if (window.VRPDataState) window.VRPDataState.refresh(vehicleGrid);
+        if (window.VRPFavorites && window.VRPFavorites.refresh) window.VRPFavorites.refresh();
     }
 
     function filterLocalVehicles() {
@@ -1024,7 +1025,8 @@ window.showToast = function (msg) {
     list: list,
     toggle: toggle,
     remove: remove,
-    isFav: isFav
+    isFav: isFav,
+    refresh: paintHearts
   };
 
   function cardToItem(card) {
@@ -1049,6 +1051,7 @@ window.showToast = function (msg) {
 
     return {
       id: "fav-" + slug(name),
+      vehicle_id: card.dataset && card.dataset.vehicleId ? Number(card.dataset.vehicleId) : null,
       category: isCar ? "o-to" : "xe-may",
       name: name,
       transmission: typeText || (isCar ? "Ô tô" : "Xe máy"),
@@ -1072,14 +1075,62 @@ window.showToast = function (msg) {
       var card = btn.closest(".vehicle-card");
       var nameEl = card ? card.querySelector("h3") : null;
       if (!nameEl) return;
+      var vid = card && card.dataset && card.dataset.vehicleId ? Number(card.dataset.vehicleId) : null;
 
-      var active = items.some(function (item) { return sameName(item.name, nameEl.textContent); });
+      var active = items.some(function (item) {
+        return (vid && item.vehicle_id && Number(item.vehicle_id) === vid) || sameName(item.name, nameEl.textContent);
+      });
       btn.classList.toggle("is-fav", active);
       btn.textContent = active ? "♥" : "♡";
       btn.setAttribute("aria-pressed", active ? "true" : "false");
       btn.setAttribute("aria-label", active ? "Bỏ khỏi xe yêu thích" : "Thêm vào xe yêu thích");
     });
   }
+
+  function syncFavoritesFromApi() {
+    var tokenMatch = document.cookie.match(/(?:^|;\s*)access_token=([^;]+)/);
+    var token = tokenMatch ? decodeURIComponent(tokenMatch[1]) : "";
+    if (!token) return;
+    var apiBase = (window.VRP_API_BASE || "http://127.0.0.1:8000").replace(/\/+$/, "");
+    fetch(apiBase + "/favorites", {
+      headers: { "Authorization": "Bearer " + token },
+      cache: "no-store"
+    })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (json) {
+        if (!json) return;
+        var favs = Array.isArray(json.favorites) ? json.favorites : (Array.isArray(json.data && json.data.favorites) ? json.data.favorites : []);
+        var mapped = favs.map(function (f) {
+          var v = f.vehicle || f;
+          var fullName = [v.brand, v.model].filter(Boolean).join(" ").trim() || v.name || ("Xe #" + v.vehicle_id);
+          var typeText = v.type || "Xe máy";
+          var isCar = /ô tô|xe hơi|car/i.test(typeText);
+          var priceVal = Number(v.price_per_day || v.price || 0);
+          return {
+            id: "veh-" + v.vehicle_id,
+            vehicle_id: v.vehicle_id,
+            category: isCar ? "o-to" : "xe-may",
+            name: fullName,
+            transmission: typeText,
+            seats: isCar ? "5 chỗ" : "2 chỗ",
+            fuel: /điện/i.test(typeText) ? "Điện" : (isCar ? "Dầu" : "Xăng"),
+            rating: Number(v.avg_rating || 5),
+            trips: Number(v.review_count || 0),
+            location: v.city_name || v.store_name || "Đà Nẵng",
+            price: priceVal ? Math.round(priceVal / 1000) + "K" : "0K",
+            period: "/giờ",
+            owner: v.store_name || "VRP-GO",
+            ownerAvatar: DEFAULT_AVATAR,
+            image: (Array.isArray(v.images) && v.images[0]) || v.image_url || "",
+            tags: []
+          };
+        });
+        write(mapped);
+        paintHearts();
+      })
+      .catch(function () {});
+  }
+  syncFavoritesFromApi();
 
   document.addEventListener("click", function (event) {
     var btn = event.target.closest(".vehicle-card .favorite-btn");
@@ -1094,6 +1145,16 @@ window.showToast = function (msg) {
 
     var added = toggle(item);
     paintHearts();
+
+    var tokenMatch = document.cookie.match(/(?:^|;\s*)access_token=([^;]+)/);
+    var token = tokenMatch ? decodeURIComponent(tokenMatch[1]) : "";
+    if (token && item.vehicle_id) {
+      var apiBase = (window.VRP_API_BASE || "http://127.0.0.1:8000").replace(/\/+$/, "");
+      fetch(apiBase + "/favorites/" + item.vehicle_id, {
+        method: added ? "POST" : "DELETE",
+        headers: { "Authorization": "Bearer " + token }
+      }).catch(function () {});
+    }
 
     if (window.showToast) {
       window.showToast(added ? "Đã thêm vào Xe yêu thích" : "Đã bỏ khỏi Xe yêu thích");

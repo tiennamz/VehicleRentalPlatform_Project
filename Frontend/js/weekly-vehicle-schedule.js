@@ -635,6 +635,13 @@ window.showToast = function (msg) {
         pickedHour = Math.max(1, Math.min(23, pickedHour));
 
         var vehicle = (params.get("xe") || stored.name || "Honda Vision 2024").trim();
+        var vehicleId = parseInt(params.get("vehicle_id") || "", 10) || null;
+        try {
+            var sv = JSON.parse(sessionStorage.getItem("vrpSelectedVehicle") || "null");
+            if (!vehicleId && sv && sv.vehicle_id && (!params.get("xe") || String(sv.name || "").trim().toLowerCase() === vehicle.toLowerCase())) {
+                vehicleId = Number(sv.vehicle_id) || null;
+            }
+        } catch (err) { /* no-op */ }
         var anchor = pickedDate ? new Date(pickedDate) : new Date(today);
         var viewMode = "week";
         var selection = null;
@@ -697,9 +704,111 @@ window.showToast = function (msg) {
             selection = makeSelection(pickedDate, clampHour(pickedHour), endOfCa(clampHour(pickedHour)), noteText);
         }
 
+        var bookedBlocks = [];
+
         function demoFor(date) {
-            return [];
+            var key = dateKey(date);
+            return bookedBlocks.filter(function (b) { return b.dateKey === key; });
         }
+
+        function expandBookedOrdersToBlocks(orders) {
+            var list = [];
+            (orders || []).forEach(function (o) {
+                if (!o || !o.start_time || !o.end_time) return;
+                var s = new Date(o.start_time);
+                var e = new Date(o.end_time);
+                if (isNaN(s.getTime()) || isNaN(e.getTime()) || e <= s) return;
+                var cur = new Date(s.getFullYear(), s.getMonth(), s.getDate());
+                var lastDay = new Date(e.getFullYear(), e.getMonth(), e.getDate());
+                var safety = 0;
+                while (cur <= lastDay && safety < 60) {
+                    safety++;
+                    var k = dateKey(cur);
+                    var isStartDay = (cur.getTime() === new Date(s.getFullYear(), s.getMonth(), s.getDate()).getTime());
+                    var isEndDay = (cur.getTime() === lastDay.getTime());
+                    var sh = isStartDay ? Math.max(OPEN, Math.min(CLOSE - 1, s.getHours())) : OPEN;
+                    var eh = isEndDay ? Math.max(sh + 1, Math.min(CLOSE, e.getHours() + (e.getMinutes() > 0 ? 1 : 0))) : CLOSE;
+                    if (eh > sh) {
+                        list.push({
+                            dateKey: k,
+                            start: sh,
+                            end: eh,
+                            state: "confirmed",
+                            id: "DH-" + String(o.order_id || "").padStart(4, "0"),
+                            note: "Đã có khách đặt (" + PAD(sh) + ":00 – " + PAD(eh) + ":00)"
+                        });
+                    }
+                    cur.setDate(cur.getDate() + 1);
+                }
+            });
+            return list;
+        }
+
+        function renderBookedBanner(orders) {
+            var existing = document.getElementById("vrpBookedSummaryBanner");
+            if (!existing) {
+                existing = document.createElement("div");
+                existing.id = "vrpBookedSummaryBanner";
+                existing.style.cssText = "margin:10px 0 14px;padding:10px 14px;border-radius:10px;font-size:13px;line-height:1.5;";
+                if (bodyEl && bodyEl.parentNode) {
+                    bodyEl.parentNode.insertBefore(existing, bodyEl);
+                }
+            }
+            if (!orders || !orders.length) {
+                existing.style.background = "#ecfdf5";
+                existing.style.border = "1px solid #a7f3d0";
+                existing.style.color = "#065f46";
+                existing.innerHTML = "✅ Hiện chưa có lịch đặt trùng cho xe này. Bạn có thể chọn bất kỳ khung giờ trống nào bên dưới.";
+                return;
+            }
+            var items = orders.slice(0, 6).map(function (o) {
+                var s = new Date(o.start_time);
+                var e = new Date(o.end_time);
+                var fmt = function (d) {
+                    return PAD(d.getHours()) + ":" + PAD(d.getMinutes()) + " " + PAD(d.getDate()) + "/" + PAD(d.getMonth() + 1);
+                };
+                return "<strong>" + fmt(s) + " – " + fmt(e) + "</strong>";
+            });
+            existing.style.background = "#fef2f2";
+            existing.style.border = "1px solid #fecaca";
+            existing.style.color = "#991b1b";
+            existing.innerHTML = "⛔ <strong>Khung giờ xe đã được đặt (tránh đặt trùng):</strong> " + items.join(" · ");
+        }
+
+        (function loadVehicleBookedSlots() {
+            var apiBase = (window.VRP_API_BASE || "http://127.0.0.1:8000").replace(/\/+$/, "");
+            function fetchSlots(vid) {
+                if (!vid) return;
+                fetch(apiBase + "/vehicles/" + vid + "/booked-slots", { cache: "no-store" })
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (json) {
+                        var slots = (json && json.data) ? json.data : (Array.isArray(json) ? json : []);
+                        bookedBlocks = expandBookedOrdersToBlocks(slots);
+                        renderBookedBanner(slots);
+                        render();
+                    })
+                    .catch(function () {});
+            }
+            if (vehicleId) {
+                fetchSlots(vehicleId);
+            } else {
+                fetch(apiBase + "/vehicles", { cache: "no-store" })
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (json) {
+                        var list = (json && json.data) ? json.data : (Array.isArray(json) ? json : []);
+                        var target = vehicle.toLowerCase();
+                        var found = (Array.isArray(list) ? list : []).find(function (v) {
+                            var full = ((v.brand || "") + " " + (v.model || "")).trim().toLowerCase();
+                            return (v.name && String(v.name).trim().toLowerCase() === target) || full === target;
+                        });
+                        if (found && found.vehicle_id) {
+                            vehicleId = found.vehicle_id;
+                            fetchSlots(vehicleId);
+                        }
+                    })
+                    .catch(function () {});
+            }
+        })();
 
         function blocksFor(date) {
             var key = dateKey(date);
@@ -735,6 +844,7 @@ window.showToast = function (msg) {
             if (endSelect.value !== PAD(selection.end)) endSelect.value = PAD(selection.end);
             if (document.activeElement !== noteInput) noteInput.value = noteText;
             continueLink.href = "create-rental-order.html?xe=" + encodeURIComponent(vehicle) +
+                (vehicleId ? "&vehicle_id=" + encodeURIComponent(String(vehicleId)) : "") +
                 "&date=" + selection.dateKey + "&hour=" + PAD(selection.start) + ":00" +
                 "&end=" + PAD(selection.end) + ":00" +
                 (noteText ? "&note=" + encodeURIComponent(noteText) : "");
@@ -860,7 +970,15 @@ window.showToast = function (msg) {
         }
 
         function selectSlot(date, hour) {
-            selection = makeSelection(date, clampHour(hour), endOfCa(clampHour(hour)), noteText);
+            var cand = makeSelection(date, clampHour(hour), endOfCa(clampHour(hour)), noteText);
+            var conflict = bookedBlocks.some(function (b) {
+                return b.dateKey === cand.dateKey && cand.start < b.end && cand.end > b.start;
+            });
+            if (conflict) {
+                alert("Khung giờ này đã có khách đặt trước. Vui lòng chọn khung giờ khác để tránh đặt trùng.");
+                return;
+            }
+            selection = cand;
             anchor = date;
             render();
         }
@@ -883,6 +1001,7 @@ window.showToast = function (msg) {
             selection.note = noteText;
             ensureHold();
             continueLink.href = "create-rental-order.html?xe=" + encodeURIComponent(vehicle) +
+                (vehicleId ? "&vehicle_id=" + encodeURIComponent(String(vehicleId)) : "") +
                 "&date=" + selection.dateKey + "&hour=" + PAD(selection.start) + ":00" +
                 "&end=" + PAD(selection.end) + ":00" +
                 (noteText ? "&note=" + encodeURIComponent(noteText) : "");
