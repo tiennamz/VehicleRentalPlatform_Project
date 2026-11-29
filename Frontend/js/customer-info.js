@@ -126,6 +126,53 @@ let carsData = {
     'o-to': []
 };
 
+async function loadFavoritesFromApi() {
+    const tokenMatch = document.cookie.match(/(?:^|;\s*)access_token=([^;]+)/);
+    const token = tokenMatch ? decodeURIComponent(tokenMatch[1]) : '';
+    if (!token) return;
+    const apiBase = (window.VRP_API_BASE || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+    try {
+        const res = await fetch(`${apiBase}/favorites`, {
+            headers: { 'Authorization': `Bearer ${token}` },
+            cache: 'no-store'
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        const favs = Array.isArray(json && json.favorites) ? json.favorites : (Array.isArray(json && json.data && json.data.favorites) ? json.data.favorites : []);
+        const mapped = favs.map(function (f) {
+            const v = f.vehicle || f;
+            const fullName = ((v.brand || '') + ' ' + (v.model || '')).trim() || v.name || ('Xe #' + v.vehicle_id);
+            const typeText = v.type || 'Xe máy';
+            const isCar = /ô tô|xe hơi|car/i.test(typeText);
+            const priceVal = Number(v.price_per_day || v.price || 0);
+            return {
+                id: 'veh-' + v.vehicle_id,
+                vehicle_id: v.vehicle_id,
+                category: isCar ? 'o-to' : 'xe-may',
+                name: fullName,
+                transmission: typeText,
+                seats: isCar ? '5 chỗ' : '2 chỗ',
+                fuel: /điện/i.test(typeText) ? 'Điện' : (isCar ? 'Dầu' : 'Xăng'),
+                rating: Number(v.avg_rating || 5),
+                trips: Number(v.review_count || 0),
+                location: v.city_name || v.store_name || 'Đà Nẵng',
+                price: priceVal ? Math.round(priceVal / 1000) + 'K' : '0K',
+                period: '/giờ',
+                owner: v.store_name || 'VRP-GO',
+                ownerAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=120',
+                image: (Array.isArray(v.images) && v.images[0]) || v.image_url || 'https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&q=80&w=400',
+                tags: []
+            };
+        });
+        try { localStorage.setItem('vrp_favorites', JSON.stringify(mapped)); } catch (e) {}
+        carsData['xe-may'] = mapped.filter(car => car.category !== 'o-to');
+        carsData['o-to'] = mapped.filter(car => car.category === 'o-to');
+        renderCars();
+    } catch (err) {
+        /* bỏ qua nếu offline */
+    }
+}
+
 let currentTab = 'xe-may';
 
 // Hàm hiển thị danh sách xe
@@ -139,12 +186,12 @@ function renderCars() {
 
     if (!container) return;
 
-    const items = carsData[currentTab] || [];
+    const items = [...(carsData['xe-may'] || []), ...(carsData['o-to'] || [])];
 
     if (items.length === 0) {
         container.innerHTML = `
             <div style="text-align: center; padding: 40px; color: #64748b; background: #f8fafc; border-radius: 8px; border: 1px dashed #cbd5e1;">
-                <p>Chưa có chiếc xe nào trong danh sách yêu thích này.</p>
+                <p>Chưa có chiếc xe nào trong danh sách yêu thích.</p>
             </div>
         `;
         return;
@@ -157,7 +204,7 @@ function renderCars() {
                 <div class="car-tags">
                     ${car.tags.map(tag => `<span class="tag">${tag}</span>`).join('')}
                 </div>
-                <button onclick="removeCar('${currentTab}', ${car.id})" class="card-heart-btn" title="Bỏ thích">
+                <button onclick="removeCar('${car.category || 'xe-may'}', '${car.id}')" class="card-heart-btn" title="Bỏ thích">
                     <i class="fa-solid fa-heart"></i>
                 </button>
             </div>
@@ -192,8 +239,8 @@ function renderCars() {
             </div>
 
             <div class="car-actions">
-                <button onclick="removeCar('${currentTab}', ${car.id})" class="btn-action btn-remove">Bỏ thích</button>
-                <button class="btn-action btn-detail">Xem chi tiết</button>
+                <button onclick="removeCar('${car.category || 'xe-may'}', '${car.id}')" class="btn-action btn-remove">Bỏ thích</button>
+                <a href="weekly-vehicle-schedule.html?xe=${encodeURIComponent(car.name)}${car.vehicle_id ? '&vehicle_id=' + encodeURIComponent(car.vehicle_id) : ''}" class="btn-action btn-detail" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;">Thuê xe</a>
             </div>
         </div>
     `).join('');
@@ -219,7 +266,21 @@ function switchTab(tab) {
 
 // Xóa xe khỏi danh sách
 function removeCar(tab, id) {
-    carsData[tab] = carsData[tab].filter(car => car.id !== id);
+    const list = carsData[tab] || [];
+    const target = list.find(c => String(c.id) === String(id));
+    const vid = target && target.vehicle_id ? target.vehicle_id : (/^veh-(\d+)$/.test(String(id)) ? Number(RegExp.$1) : null);
+    if (vid) {
+        const tokenMatch = document.cookie.match(/(?:^|;\s*)access_token=([^;]+)/);
+        const token = tokenMatch ? decodeURIComponent(tokenMatch[1]) : '';
+        if (token) {
+            const apiBase = (window.VRP_API_BASE || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+            fetch(`${apiBase}/favorites/${vid}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${token}` }
+            }).catch(() => {});
+        }
+    }
+    carsData[tab] = (carsData[tab] || []).filter(car => String(car.id) !== String(id));
     renderCars();
 }
 
@@ -284,10 +345,12 @@ function switchAccountView(itemName) {
     } else if (itemName === 'Đơn thuê của tôi') {
         targetViewId = 'view-orders';
         titleName = 'Đơn thuê của tôi';
+        loadCustomerOrdersFromApi();
     } else if (itemName === 'Danh sách của tôi' || itemName === 'Danh sách yêu thích') {
         targetViewId = 'view-favorites';
         titleName = 'Danh sách của tôi';
         renderCars();
+        loadFavoritesFromApi();
     } else if (itemName === 'Đánh giá của tôi') {
         targetViewId = 'view-reviews';
         titleName = 'Đánh giá của tôi';
@@ -1089,8 +1152,6 @@ function updateOrderCounts() {
 
     const counts = {
         all: orders.length,
-        pending: 0,
-        confirmed: 0,
         renting: 0,
         completed: 0,
         cancelled: 0
@@ -1106,8 +1167,6 @@ function updateOrderCounts() {
 
     const labels = [
         `Tất cả (${counts.all})`,
-        `Chờ xác nhận (${counts.pending})`,
-        `Đã xác nhận (${counts.confirmed})`,
         `Đang thuê (${counts.renting})`,
         `Đã hoàn thành (${counts.completed})`,
         `Đã hủy (${counts.cancelled})`
@@ -1160,9 +1219,36 @@ function showCancelOrder(button) {
     document.getElementById('cancelOrderModal').style.display = 'flex';
 }
 
-// Xác nhận hủy đơn thuê
-function confirmCancelOrder() {
+// Xác nhận hủy đơn thuê (gọi API POST /orders/{id}/cancel nếu có order_id)
+async function confirmCancelOrder() {
     if (!selectedOrderCard) return;
+
+    const orderId = selectedOrderCard.dataset.orderId;
+    if (orderId) {
+        const tokenMatch = document.cookie.match(/(?:^|;\s*)access_token=([^;]+)/);
+        const token = tokenMatch ? decodeURIComponent(tokenMatch[1]) : '';
+        const apiBase = (window.VRP_API_BASE || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+        if (token) {
+            try {
+                const res = await fetch(`${apiBase}/orders/${orderId}/cancel`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ cancel_reason: 'Khách hàng chủ động hủy đơn' })
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    alert(json.detail || json.error || 'Không thể hủy đơn thuê này.');
+                    return;
+                }
+            } catch (err) {
+                alert('Không thể kết nối máy chủ để hủy đơn.');
+                return;
+            }
+        }
+    }
 
     selectedOrderCard.dataset.status = 'cancelled';
 
@@ -1182,19 +1268,115 @@ function confirmCancelOrder() {
 
     const tabIndexes = {
         all: 0,
-        pending: 1,
-        confirmed: 2,
-        renting: 3,
-        completed: 4,
-        cancelled: 5
+        renting: 1,
+        completed: 2,
+        cancelled: 3
     };
 
-    filterOrders(currentOrderFilter, tabs[tabIndexes[currentOrderFilter]]);
+    filterOrders(currentOrderFilter, tabs[tabIndexes[currentOrderFilter] ?? 0]);
 
     closeOrderModal();
 
     selectedOrderCard = null;
+}
 
+function mapCustomerOrderBucket(statusText) {
+    const s = String(statusText || '').toLowerCase();
+    if (s.includes('hủy') || s.includes('cancel') || s.includes('từ chối') || s.includes('reject')) return 'cancelled';
+    if (s.includes('hoàn thành') || s.includes('hoàn tất') || s.includes('complete')) return 'completed';
+    if (s.includes('đang thuê') || s.includes('active')) return 'renting';
+    if (s.includes('đã xác nhận') || s.includes('confirm')) return 'confirmed';
+    return 'pending';
+}
+
+function mapCustomerBadgeClass(bucket) {
+    if (bucket === 'renting') return 'active';
+    if (bucket === 'confirmed') return 'active';
+    if (bucket === 'completed') return 'completed';
+    if (bucket === 'cancelled') return 'cancelled';
+    return 'pending';
+}
+
+function formatCustomerDateRange(startIso, endIso) {
+    const fmt = (iso) => {
+        if (!iso) return '';
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return String(iso);
+        return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + d.toLocaleDateString('vi-VN');
+    };
+    if (!startIso && !endIso) return 'Chưa có lịch';
+    return `${fmt(startIso)} - ${fmt(endIso)}`;
+}
+
+async function loadCustomerOrdersFromApi() {
+    const orderListEl = document.querySelector('#view-orders .order-list');
+    if (!orderListEl) return;
+    const tokenMatch = document.cookie.match(/(?:^|;\s*)access_token=([^;]+)/);
+    const token = tokenMatch ? decodeURIComponent(tokenMatch[1]) : '';
+    if (!token) return;
+    const apiBase = (window.VRP_API_BASE || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+    const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const fmtVnd = (n) => Number(n || 0).toLocaleString('vi-VN') + ' đ';
+
+    try {
+        const res = await fetch(`${apiBase}/orders/my`, {
+            headers: { 'Authorization': `Bearer ${token}` },
+            cache: 'no-store'
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        const payload = (json && json.data) ? json.data : json;
+        const orders = Array.isArray(payload && payload.orders) ? payload.orders : (Array.isArray(payload) ? payload : []);
+
+        if (!orders.length) {
+            orderListEl.innerHTML = '<p style="text-align:center;color:#64748b;padding:28px 12px;">Bạn chưa có đơn thuê nào.</p>';
+        } else {
+            orderListEl.innerHTML = orders.map((o) => {
+                const bucket = mapCustomerOrderBucket(o.order_status);
+                const badgeCls = mapCustomerBadgeClass(bucket);
+                const locationText = o.delivery_address || o.store_name || o.city_name || 'Nhận tại cửa hàng';
+                const timeRange = formatCustomerDateRange(o.start_time, o.end_time);
+                const cancelBtnHtml = o.can_cancel
+                    ? '<button class="btn-action btn-cancel" onclick="showCancelOrder(this)">Hủy đơn</button>'
+                    : '';
+                const fallbackImg = 'https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&q=80&w=300';
+                const imgSrc = o.vehicle_image || o.image_url || fallbackImg;
+                return `
+                    <div class="order-card" data-order-id="${esc(o.order_id)}" data-status="${bucket}">
+                        <div class="order-img">
+                            <img src="${esc(imgSrc)}" onerror="this.src='${fallbackImg}'" alt="${esc(o.vehicle_name || 'Xe thuê')}">
+                        </div>
+                        <div class="order-info">
+                            <div class="order-badge ${badgeCls}">${esc(o.order_status || 'Chờ xử lý')}</div>
+                            <h3 class="order-car-title">${esc(o.vehicle_name || ('Xe #' + o.vehicle_id))}</h3>
+                            <p class="order-meta">Mã đơn: ${esc(o.order_code || ('DH-' + o.order_id))}</p>
+                            <p class="order-meta">Thời gian: ${esc(timeRange)}</p>
+                            <p class="order-meta">Nhận xe: ${esc(locationText)}</p>
+                            <div class="order-price-row">
+                                <span class="order-total-label">Tổng tiền:</span>
+                                <span class="order-total-price">${fmtVnd(o.total_amount)}</span>
+                            </div>
+                            <p class="order-meta">Tiền cọc: ${fmtVnd(o.deposit_amount)}</p>
+                        </div>
+                        <div class="order-actions">
+                            <button class="btn-action btn-detail" onclick="showOrderDetail(this)">Xem chi tiết</button>
+                            ${cancelBtnHtml}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+        updateOrderCounts();
+        if (window.VRPDataState) window.VRPDataState.refresh(orderListEl);
+    } catch (err) {
+        /* giữ nguyên nếu không gọi được API */
+    }
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', loadCustomerOrdersFromApi);
+} else {
+    loadCustomerOrdersFromApi();
 }
 
 // Đóng khung chi tiết hoặc hủy đơn
@@ -1365,6 +1547,7 @@ function initNavigationEvents() {
 
 window.onload = function () {
     renderCars();
+    loadFavoritesFromApi();
     initNavigationEvents();
     updateOrderCounts();
     initProfileForm();

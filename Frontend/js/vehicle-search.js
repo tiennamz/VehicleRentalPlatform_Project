@@ -753,6 +753,17 @@ window.showToast = function (msg) {
     var added = toggle(item);
     paintHearts();
 
+    var vid = card && card.dataset && card.dataset.vehicleId ? Number(card.dataset.vehicleId) : null;
+    var tokenMatch = document.cookie.match(/(?:^|;\s*)access_token=([^;]+)/);
+    var token = tokenMatch ? decodeURIComponent(tokenMatch[1]) : "";
+    if (token && vid) {
+      var apiBase = (window.VRP_API_BASE || "http://127.0.0.1:8000").replace(/\/+$/, "");
+      fetch(apiBase + "/favorites/" + vid, {
+        method: added ? "POST" : "DELETE",
+        headers: { "Authorization": "Bearer " + token }
+      }).catch(function () {});
+    }
+
     if (window.showToast) {
       window.showToast(added ? "Đã thêm vào Xe yêu thích" : "Đã bỏ khỏi Xe yêu thích");
     }

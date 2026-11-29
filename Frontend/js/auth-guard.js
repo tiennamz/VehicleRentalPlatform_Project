@@ -1,10 +1,40 @@
 (function () {
+  // Xóa các khóa sessionStorage/localStorage dư thừa (dữ liệu đã có trong DB)
+  (function cleanupLegacyStorage() {
+    var legacySessionKeys = [
+      "vrpSelectedVehicle",
+      "selectedVehicleName",
+      "selectedVehicleType",
+      "selectedVehicleRating",
+      "selectedVehicleSpecs",
+      "selectedVehiclePrice",
+      "selectedVehicleImage",
+      "selectedVehicleDate",
+      "selectedVehicleHour",
+      "selectedVehicleEnd",
+      "vrpScheduleLabel",
+      "vrpPendingOrder"
+    ];
+    var legacyLocalKeys = [
+      "vrp_favorites",
+      "vrp_vehicles",
+      "vrp_orders"
+    ];
+    legacySessionKeys.forEach(function (k) {
+      try { sessionStorage.removeItem(k); } catch (e) {}
+    });
+    legacyLocalKeys.forEach(function (k) {
+      try { localStorage.removeItem(k); } catch (e) {}
+    });
+  })();
+
   var STORE_PAGES = [
     "store-dashboard.html",
     "store-homepage.html",
     "vehicle-inventory.html",
     "store-rental-schedule.html",
     "store-rental-orders.html",
+    "store-users.html",
     "revenue.html",
     "store-operations.html",
     "fleet-management.html",

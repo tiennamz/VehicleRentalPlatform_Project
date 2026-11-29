@@ -11,6 +11,7 @@ from app.models.drivers_license import DriverLicense
 from app.models.vehicle import Vehicle
 from app.models.price_table import PriceTable
 from app.models.order import Order
+from app.models.transaction import Transaction
 from app.models.system_config import SystemConfig
 from app.schemas.booking_eligibility_schemas import (
     calculate_age,
@@ -23,7 +24,7 @@ from app.schemas.vehicle_search_schemas import VehicleSearchItem
 from app.services.delivery_services import calculate_and_validate_delivery_fee
 from app.services.vehicle_search_services import search_and_sort_vehicles
 
-DEPOSIT_RATE_DEFAULT = Decimal("30")
+DEPOSIT_RATE_DEFAULT = Decimal("40")
 DEPOSIT_MIN_VND = Decimal("200000.00")
 DEPOSIT_MAX_VND = Decimal("1000000.00")
 INACTIVE_ORDER_STATUSES = {
@@ -236,10 +237,8 @@ def _get_deposit_rate(db: Session) -> Decimal:
 
 def calculate_deposit_br03(db: Session, total_amount: Decimal) -> Dict[str, Any]:
     """
-    Tính tiền cọc theo quy tắc BR-03:
-    - Mặc định 30% tổng tiền đơn thuê (hoặc theo cấu hình deposit_rate).
-    - Tối thiểu 200.000đ, tối đa 1.000.000đ/đơn.
-    - Trường hợp tổng tiền < 200.000đ: cọc bằng tổng tiền để số tiền còn lại không âm.
+    Tính tiền cọc đơn thuê:
+    - Mặc định 40% tổng tiền đơn thuê (hoặc theo cấu hình deposit_rate).
     """
     total = Decimal(str(total_amount)).quantize(Decimal("0.01"))
     if total <= Decimal("0.00"):
@@ -253,20 +252,8 @@ def calculate_deposit_br03(db: Session, total_amount: Decimal) -> Dict[str, Any]
         }
 
     rate = _get_deposit_rate(db)
-    raw_deposit = (total * rate / Decimal("100")).quantize(Decimal("0.01"))
-
-    if total < DEPOSIT_MIN_VND:
-        deposit = total
-        rule_note = "Tổng đơn nhỏ hơn mức cọc tối thiểu 200.000đ — thanh toán 100% đơn"
-    elif raw_deposit < DEPOSIT_MIN_VND:
-        deposit = DEPOSIT_MIN_VND
-        rule_note = f"{rate}% tổng đơn — áp dụng mức cọc tối thiểu 200.000đ (BR-03)"
-    elif raw_deposit > DEPOSIT_MAX_VND:
-        deposit = DEPOSIT_MAX_VND
-        rule_note = f"{rate}% tổng đơn — áp dụng mức cọc tối đa 1.000.000đ (BR-03)"
-    else:
-        deposit = raw_deposit
-        rule_note = f"{rate}% tổng tiền đơn thuê (BR-03)"
+    deposit = (total * rate / Decimal("100")).quantize(Decimal("0.01"))
+    rule_note = f"{rate}% tổng tiền đơn thuê"
 
     remaining = (total - deposit).quantize(Decimal("0.01"))
     return {
@@ -488,3 +475,117 @@ def create_rental_order(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Không thể tạo đơn đặt xe: {str(e)}",
         )
+
+
+ALLOWED_PAYMENT_METHODS = {"Tiền mặt", "Thẻ tín dụng", "Chuyển khoản ngân hàng"}
+
+
+def _normalize_payment_method(raw_method: Optional[str]) -> str:
+    if not raw_method:
+        return "Chuyển khoản ngân hàng"
+    cleaned = raw_method.strip()
+    if cleaned in ALLOWED_PAYMENT_METHODS:
+        return cleaned
+    lower = cleaned.lower()
+    if "thẻ" in lower or "card" in lower or "tín dụng" in lower:
+        return "Thẻ tín dụng"
+    if "tiền mặt" in lower or "cash" in lower:
+        return "Tiền mặt"
+    return "Chuyển khoản ngân hàng"
+
+
+def pay_order_deposit(
+    db: Session,
+    order_id: int,
+    user_id: int,
+    payment_method: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Ghi nhận thanh toán tiền cọc vào DB (bảng transactions) và chuyển trạng thái đơn
+    từ 'Chờ thanh toán' -> 'Chờ cửa hàng xác nhận' để hiển thị ở cả khách và cửa hàng.
+    """
+    from app.services.system_config_services import get_hold_time_minutes
+
+    order = db.query(Order).filter(Order.order_id == order_id).first()
+    if not order:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Không tìm thấy đơn thuê #{order_id}",
+        )
+    if order.renter_id != user_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Bạn không có quyền thanh toán cọc cho đơn thuê này.",
+        )
+    if order.order_status in INACTIVE_ORDER_STATUSES:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Đơn thuê đang ở trạng thái '{order.order_status}', không thể thanh toán cọc.",
+        )
+
+    existing_txn = (
+        db.query(Transaction)
+        .filter(
+            Transaction.order_id == order.order_id,
+            Transaction.transaction_type == "Đặt cọc",
+            Transaction.status == "Thành công",
+        )
+        .order_by(Transaction.transaction_id.desc())
+        .first()
+    )
+    if existing_txn and order.order_status != "Chờ thanh toán":
+        return {"order": order, "transaction": existing_txn}
+
+    now_utc = get_utc_now()
+    hold_minutes = get_hold_time_minutes(db)
+    normalized_method = _normalize_payment_method(payment_method)
+    txn_code = f"TXN-{order.order_id}-{int(now_utc.timestamp())}"
+
+    txn = Transaction(
+        order_id=order.order_id,
+        transaction_code=txn_code,
+        payment_method=normalized_method,
+        amount=order.deposit_amount or Decimal("0.00"),
+        transaction_type="Đặt cọc",
+        status="Thành công",
+        paid_at=now_utc,
+    )
+    order.order_status = "Đang thuê"
+    order.confirmation_deadline = None
+
+    try:
+        db.add(txn)
+        db.commit()
+        db.refresh(order)
+        db.refresh(txn)
+        return {"order": order, "transaction": txn}
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Không thể ghi nhận thanh toán cọc: {str(e)}",
+        )
+
+
+def get_vehicle_booked_slots(db: Session, vehicle_id: int) -> list[Dict[str, Any]]:
+    """Trả về danh sách các khung giờ xe đã được đặt/đang thuê để khách tránh đặt trùng."""
+    now_cutoff = get_utc_now() - timedelta(days=1)
+    orders = (
+        db.query(Order)
+        .filter(
+            Order.vehicle_id == vehicle_id,
+            ~Order.order_status.in_(INACTIVE_ORDER_STATUSES),
+            Order.end_time >= now_cutoff,
+        )
+        .order_by(Order.start_time.asc())
+        .all()
+    )
+    return [
+        {
+            "order_id": o.order_id,
+            "start_time": o.start_time.isoformat() if o.start_time else None,
+            "end_time": o.end_time.isoformat() if o.end_time else None,
+            "order_status": o.order_status,
+        }
+        for o in orders
+    ]

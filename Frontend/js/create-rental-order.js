@@ -549,8 +549,8 @@ window.showToast = function (msg) {
   var DEFAULT_IMG = "https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=700&q=85";
   var DEFAULT_DELIVERY = { baseFee: 30000, feePerKm: 10000, maxRadiusKm: 15 };
 
-  // Đồng hồ đếm ngược giữ chỗ tạm thời (hết giờ sẽ khóa nút Tạo đơn thuê)
-  var sec = 10 * 60;
+  // Đồng hồ đếm ngược giữ chỗ tạm thời 30 phút (hết giờ sẽ khóa nút Tạo đơn thuê)
+  var sec = 30 * 60;
   var isHoldExpired = false;
   var el = document.getElementById("countdown");
   var bar = document.getElementById("hold-bar");
@@ -629,9 +629,7 @@ window.showToast = function (msg) {
   function calcDepositBr03Local(totalAmount) {
     var total = Math.max(0, Number(totalAmount) || 0);
     if (total <= 0) return 0;
-    var raw = Math.round(total * 0.3);
-    var bounded = Math.min(Math.max(raw, 200000), 1000000);
-    return Math.min(bounded, total);
+    return Math.round(total * 0.4);
   }
 
   function calculateLocalPricing(state) {
@@ -671,35 +669,24 @@ window.showToast = function (msg) {
       rental_amount: rentalAmount,
       delivery_fee: deliveryFee,
       total_amount: totalAmount,
-      deposit_rate: 30,
+      deposit_rate: 40,
       deposit_amount: depositAmount,
       remaining_amount: remainingAmount
     };
   }
 
   var params = new URLSearchParams(window.location.search || window.__VRP_QUERY || "");
-  var storedVehicle = null;
-  var stored = {};
-  try {
-    storedVehicle = JSON.parse(sessionStorage.getItem("vrpSelectedVehicle") || "null");
-    stored.name = sessionStorage.getItem("selectedVehicleName") || "";
-    stored.type = sessionStorage.getItem("selectedVehicleType") || "";
-    stored.rating = sessionStorage.getItem("selectedVehicleRating") || "";
-    stored.specs = sessionStorage.getItem("selectedVehicleSpecs") || "";
-    stored.price = sessionStorage.getItem("selectedVehiclePrice") || "";
-    stored.image = sessionStorage.getItem("selectedVehicleImage") || "";
-    stored.date = sessionStorage.getItem("selectedVehicleDate") || "";
-    stored.hour = sessionStorage.getItem("selectedVehicleHour") || "";
-  } catch (err) { /* no-op */ }
+  var urlVehicleId = parseInt(params.get("vehicle_id") || "", 10) || null;
+  var urlVehicleName = (params.get("xe") || "").trim();
 
-  var vehicleId = (storedVehicle && storedVehicle.vehicle_id) || parseInt(params.get("vehicle_id") || "", 10) || null;
-  var vehicleName = (params.get("xe") || (storedVehicle && storedVehicle.name) || stored.name || "Honda Vision 2024").trim();
-  var vehicleType = (storedVehicle && storedVehicle.vehicle_type) || stored.type || "XE MÁY";
-  var vehicleImage = (storedVehicle && storedVehicle.image_url) || stored.image || DEFAULT_IMG;
-  var unitPrice = parsePriceNumber((storedVehicle && storedVehicle.price_per_day) || stored.price || 20000);
-  var storeName = (storedVehicle && storedVehicle.store_name) || "";
-  var vehicleRating = stored.rating || ((storedVehicle && storedVehicle.avg_rating) ? (storedVehicle.avg_rating + " (" + (storedVehicle.review_count || 0) + ")") : "");
-  var vehicleSpecs = stored.specs || (storeName ? ("Cửa hàng " + storeName) : "");
+  var vehicleId = urlVehicleId;
+  var vehicleName = (urlVehicleName || "Đang tải thông tin xe...").trim();
+  var vehicleType = "XE MÁY";
+  var vehicleImage = DEFAULT_IMG;
+  var unitPrice = 0;
+  var storeName = "";
+  var vehicleRating = "";
+  var vehicleSpecs = "";
 
   var bkNameEl = document.getElementById("bkName");
   var bkTypeEl = document.getElementById("bkType");
@@ -736,15 +723,80 @@ window.showToast = function (msg) {
   }
   if (bkUnitPriceEl) bkUnitPriceEl.textContent = formatVnd(unitPrice) + " / giờ";
 
+  fetch(API_BASE + "/vehicles")
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (json) {
+      var list = (json && json.data) ? json.data : (Array.isArray(json) ? json : []);
+      if (!Array.isArray(list) || !list.length) return;
+      var targetName = vehicleName.toLowerCase();
+      var matched = list.find(function (v) {
+        if (vehicleId && Number(v.vehicle_id) === Number(vehicleId)) return true;
+        var full = ((v.brand || "") + " " + (v.model || "")).trim().toLowerCase();
+        return (v.name && String(v.name).trim().toLowerCase() === targetName) || (full && full === targetName);
+      });
+      if (!matched) return;
+      vehicleId = matched.vehicle_id;
+      vehicleName = ((matched.brand || "") + " " + (matched.model || "")).trim() || matched.name || vehicleName;
+      vehicleType = matched.type || matched.vehicle_type || vehicleType;
+      vehicleImage = matched.image_url || vehicleImage;
+      if (matched.price_per_day != null) unitPrice = parsePriceNumber(matched.price_per_day);
+      storeName = matched.store_name || storeName;
+      if (bkNameEl) bkNameEl.textContent = vehicleName;
+      if (bkTypeEl) bkTypeEl.textContent = vehicleType;
+      if (bkImgEl && vehicleImage) bkImgEl.src = vehicleImage;
+      if (bkUnitPriceEl) bkUnitPriceEl.textContent = formatVnd(unitPrice) + " / giờ";
+      if (typeof syncSummary === "function") syncSummary();
+      if (typeof loadBookedSlotsNotice === "function") loadBookedSlotsNotice(vehicleId);
+    })
+    .catch(function () {});
+
+  function loadBookedSlotsNotice(vid) {
+    if (!vid || !startDateEl) return;
+    fetch(API_BASE + "/vehicles/" + vid + "/booked-slots", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (json) {
+        var slots = (json && json.data) ? json.data : (Array.isArray(json) ? json : []);
+        var card = startDateEl.closest(".cro-card");
+        if (!card) return;
+        var box = document.getElementById("croBookedNotice");
+        if (!box) {
+          box = document.createElement("div");
+          box.id = "croBookedNotice";
+          box.style.cssText = "margin-top:12px;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.5;";
+          card.appendChild(box);
+        }
+        if (!slots.length) {
+          box.style.background = "#ecfdf5";
+          box.style.border = "1px solid #a7f3d0";
+          box.style.color = "#065f46";
+          box.innerHTML = "✅ Xe hiện chưa có lịch đặt trước. Bạn có thể chọn khung giờ phù hợp.";
+          return;
+        }
+        var pad = function (n) { return String(n).padStart(2, "0"); };
+        var fmt = function (iso) {
+          var d = new Date(iso);
+          if (isNaN(d.getTime())) return iso;
+          return pad(d.getHours()) + ":" + pad(d.getMinutes()) + " " + pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + d.getFullYear();
+        };
+        box.style.background = "#fef2f2";
+        box.style.border = "1px solid #fecaca";
+        box.style.color = "#991b1b";
+        box.innerHTML = "⛔ <strong>Khung giờ xe đã được đặt (tránh đặt trùng):</strong><br>" +
+          slots.slice(0, 6).map(function (s) { return "• " + fmt(s.start_time) + " – " + fmt(s.end_time); }).join("<br>");
+      })
+      .catch(function () {});
+  }
+  if (vehicleId) loadBookedSlotsNotice(vehicleId);
+
   var today = new Date();
-  var defaultStartDate = (params.get("date") || stored.date || "").slice(0, 10);
+  var defaultStartDate = (params.get("date") || "").slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(defaultStartDate)) {
     var tomorrow = new Date(today.getTime() + 86400000);
     defaultStartDate = toDateInputValue(tomorrow);
   }
   var defaultEndDate = defaultStartDate;
 
-  var rawStartHour = (params.get("hour") || stored.hour || "08:00").slice(0, 5);
+  var rawStartHour = (params.get("hour") || "08:00").slice(0, 5);
   var rawEndHour = (params.get("end") || "12:00").slice(0, 5);
   if (!/^\d{2}:00$/.test(rawStartHour)) rawStartHour = "08:00";
   if (!/^\d{2}:00$/.test(rawEndHour)) rawEndHour = "08:00";
@@ -871,10 +923,11 @@ window.showToast = function (msg) {
         body: JSON.stringify(body),
         signal: controller ? controller.signal : undefined
       });
-      var data = await res.json().catch(function () { return {}; });
+      var rawJson = await res.json().catch(function () { return {}; });
       if (!res.ok) {
-        return { error: data.detail || "Không thể tính giá đơn thuê. Vui lòng kiểm tra lại thông tin." };
+        return { error: rawJson.detail || "Không thể tính giá đơn thuê. Vui lòng kiểm tra lại thông tin." };
       }
+      var data = (rawJson && rawJson.data) ? rawJson.data : rawJson;
       data.source = "api";
       return data;
     } catch (err) {
@@ -937,10 +990,12 @@ window.showToast = function (msg) {
 
       var createdOrder = null;
       var userId = (window.VRPAuth && window.VRPAuth.userId) || null;
+      var tokenMatch = document.cookie.match(/(?:^|;\s*)access_token=([^;]+)/);
+      var accessToken = tokenMatch ? decodeURIComponent(tokenMatch[1]) : "";
 
-      if (state.vehicleId && userId) {
+      if (state.vehicleId && (userId || accessToken)) {
         var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-        var timeoutId = controller ? setTimeout(function () { controller.abort(); }, 3500) : null;
+        var timeoutId = controller ? setTimeout(function () { controller.abort(); }, 15000) : null;
         try {
           var payload = {
             vehicle_id: state.vehicleId,
@@ -953,79 +1008,55 @@ window.showToast = function (msg) {
             payload.delivery_address = state.deliveryAddress;
             payload.delivery_distance_km = parseFloat(state.deliveryDistanceKm);
           }
+          var headers = { "Content-Type": "application/json" };
+          if (accessToken) headers["Authorization"] = "Bearer " + accessToken;
+          if (userId) headers["X-User-Id"] = String(userId);
           var res = await fetch(API_BASE + "/orders", {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "X-User-Id": String(userId)
-            },
+            headers: headers,
             body: JSON.stringify(payload),
             signal: controller ? controller.signal : undefined
           });
-          var data = await res.json().catch(function () { return {}; });
+          var rawJson = await res.json().catch(function () { return {}; });
           if (!res.ok) {
-            showError(data.detail || "Không thể tạo đơn thuê (mã lỗi " + res.status + ").");
+            showError(rawJson.detail || rawJson.error || "Không thể tạo đơn thuê (mã lỗi " + res.status + ").");
             btnPayEl.disabled = false;
             btnPayEl.textContent = "Tạo đơn thuê & chuyển đặt cọc →";
             return;
           }
-          createdOrder = data;
+          createdOrder = (rawJson && rawJson.data) ? rawJson.data : rawJson;
         } catch (err) {
-          // Backend unreachable -> fall back to demo pending order below
+          showError("Không thể kết nối máy chủ backend (" + API_BASE + "). Vui lòng bật backend để tạo đơn thuê.");
+          btnPayEl.disabled = false;
+          btnPayEl.textContent = "Tạo đơn thuê & chuyển đặt cọc →";
+          return;
         } finally {
           if (timeoutId) clearTimeout(timeoutId);
         }
+      } else {
+        showError("Vui lòng đăng nhập và chọn xe hợp lệ trước khi tạo đơn thuê.");
+        btnPayEl.disabled = false;
+        btnPayEl.textContent = "Tạo đơn thuê & chuyển đặt cọc →";
+        return;
       }
 
-      var finalPricing = createdOrder || latestPricing || localCheck;
-      var pendingOrder = {
-        order_id: createdOrder ? createdOrder.order_id : null,
-        order_code: createdOrder ? ("VRP-" + String(createdOrder.order_id).padStart(6, "0")) : ("VRP-" + String(Date.now()).slice(-6)),
-        status: createdOrder ? createdOrder.status : "Chờ đặt cọc",
-        vehicle_id: state.vehicleId,
-        vehicle_name: vehicleName,
-        vehicle_type: vehicleType,
-        vehicle_image: vehicleImage,
-        vehicle_rating: vehicleRating,
-        vehicle_specs: vehicleSpecs,
-        unit_price: finalPricing.unit_price || unitPrice,
-        start_time: state.startDate + "T" + state.startHour + ":00",
-        end_time: state.endDate + "T" + state.endHour + ":00",
-        start_display: formatDisplayDateTime(state.startDate, state.startHour),
-        end_display: formatDisplayDateTime(state.endDate, state.endHour),
-        duration_days: finalPricing.duration_days || localCheck.duration_days,
-        delivery_method: state.deliveryMethod,
-        delivery_address: state.deliveryMethod === "Giao tận nơi" ? state.deliveryAddress : null,
-        delivery_distance_km: state.deliveryMethod === "Giao tận nơi" ? parseFloat(state.deliveryDistanceKm) : null,
-        note: state.note || null,
-        rental_amount: finalPricing.rental_amount,
-        delivery_fee: finalPricing.delivery_fee,
-        total_amount: finalPricing.total_amount,
-        deposit_amount: finalPricing.deposit_amount,
-        remaining_amount: finalPricing.remaining_amount
-      };
-
+      var orderId = createdOrder ? createdOrder.order_id : null;
+      var orderCode = orderId ? ("VRP-" + String(orderId).padStart(6, "0")) : ("VRP-" + String(Date.now()).slice(-6));
       try {
-        sessionStorage.setItem("vrpPendingOrder", JSON.stringify(pendingOrder));
-        sessionStorage.setItem("selectedVehicleName", vehicleName);
-        sessionStorage.setItem("selectedVehicleType", vehicleType);
-        sessionStorage.setItem("selectedVehicleImage", vehicleImage);
-        sessionStorage.setItem("selectedVehiclePrice", formatVnd(unitPrice) + "/giờ");
-        if (vehicleRating) sessionStorage.setItem("selectedVehicleRating", vehicleRating);
-        if (vehicleSpecs) sessionStorage.setItem("selectedVehicleSpecs", vehicleSpecs);
-        sessionStorage.setItem("vrpScheduleLabel", pendingOrder.start_display + " → " + pendingOrder.end_display);
+        if (orderId) sessionStorage.setItem("vrpActiveOrderId", String(orderId));
       } catch (err) { /* no-op */ }
 
       if (window.showToast) {
-        window.showToast("Đã tạo đơn thuê " + pendingOrder.order_code + " — chuyển sang thanh toán cọc BR-03.");
+        window.showToast("Đã tạo đơn thuê " + orderCode + " — chuyển sang thanh toán cọc BR-03.");
       }
+      var targetUrl = "deposit-payment.html" + (orderId ? ("?order_id=" + encodeURIComponent(orderId)) : "");
       setTimeout(function () {
         if (window.motogoNavigate) {
-          window.motogoNavigate("deposit-payment.html");
+          window.motogoNavigate(targetUrl);
         } else if (window.__vrpGo) {
-          window.__vrpGo("deposit-payment.html");
+          window.__vrpGo(targetUrl);
         } else {
-          window.location.href = "deposit-payment.html";
+          window.location.href = targetUrl;
         }
       }, 350);
     });

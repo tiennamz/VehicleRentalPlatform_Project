@@ -300,11 +300,9 @@
 
                 <!-- Bộ lọc trạng thái đơn -->
                 <div class="tabs order-tabs">
-                    <button class="tab-btn active" onclick="filterOrders('all', this)">Tất cả (3)</button>
-                    <button class="tab-btn" onclick="filterOrders('pending', this)">Chờ xác nhận (1)</button>
-                    <button class="tab-btn" onclick="filterOrders('confirmed', this)">Đã xác nhận (0)</button>
-                    <button class="tab-btn" onclick="filterOrders('renting', this)">Đang thuê (1)</button>
-                    <button class="tab-btn" onclick="filterOrders('completed', this)">Đã hoàn thành (1)</button>
+                    <button class="tab-btn active" onclick="filterOrders('all', this)">Tất cả (0)</button>
+                    <button class="tab-btn" onclick="filterOrders('renting', this)">Đang thuê (0)</button>
+                    <button class="tab-btn" onclick="filterOrders('completed', this)">Đã hoàn thành (0)</button>
                     <button class="tab-btn" onclick="filterOrders('cancelled', this)">Đã hủy (0)</button>
                 </div>
 
@@ -376,16 +374,6 @@
 
                 <div class="card-box">
                     <h2>Xe yêu thích của tôi</h2>
-
-                    <!-- Các Tab Chuyển Đổi -->
-                    <div class="tabs">
-                        <button onclick="switchTab('xe-may')" id="tab-xe-may" class="tab-btn active">
-                            Xe máy (<span id="count-xe-may">0</span>)
-                        </button>
-                        <button onclick="switchTab('o-to')" id="tab-o-to" class="tab-btn">
-                            Xe ô tô (<span id="count-o-to">0</span>)
-                        </button>
-                    </div>
 
                     <!-- Danh sách xe (Được render tự động bằng JS) -->
                     <div id="cars-container" class="car-list"
