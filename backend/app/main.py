@@ -132,8 +132,5 @@ app.include_router(store_order_confirmation_routers)
 app.include_router(favorite_vehicle_router)
 app.include_router(system_config_routers)
 app.include_router(city_analytics_routers)
-<<<<<<< Updated upstream
 app.include_router(payment_router)
-=======
 app.include_router(store_user_management_routers)
->>>>>>> Stashed changes

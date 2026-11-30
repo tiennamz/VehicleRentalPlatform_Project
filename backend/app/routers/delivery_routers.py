@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, Request, status
+from typing import Optional
+from fastapi import APIRouter, Depends, Query, Request, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.database.database import get_db
@@ -11,6 +13,10 @@ from app.services.delivery_services import (
     get_delivery_config,
     update_delivery_config,
     calculate_and_validate_delivery_fee,
+)
+from app.services.maps_services import (
+    resolve_delivery_distance_from_store,
+    search_delivery_places,
 )
 from app.utils.response import create_response
 from dependencies.middleware import check_admin
@@ -72,3 +78,37 @@ def calculate_delivery_fee_endpoint(
         "max_delivery_radius_km": float(res["max_delivery_radius_km"]),
     }
     return create_response(request, status.HTTP_200_OK, "Tính phí giao nhận xe thành công", data)
+
+
+@router.get("/delivery-config/places", status_code=status.HTTP_200_OK)
+def search_delivery_places_endpoint(
+    request: Request,
+    q: str = Query(..., min_length=2, description="Từ khóa địa chỉ giao xe"),
+    vehicle_id: Optional[int] = Query(None, description="ID xe để ưu tiên khu vực cửa hàng"),
+    db: Session = Depends(get_db),
+):
+    places = search_delivery_places(db=db, query=q, vehicle_id=vehicle_id)
+    return create_response(request, status.HTTP_200_OK, "Tìm kiếm địa điểm giao xe thành công", places)
+
+
+class ResolveDeliveryDistanceSchema(BaseModel):
+    vehicle_id: Optional[int] = None
+    address: str
+    lat: float
+    lng: float
+
+
+@router.post("/delivery-config/resolve-distance", status_code=status.HTTP_200_OK)
+def resolve_delivery_distance_endpoint(
+    request: Request,
+    payload: ResolveDeliveryDistanceSchema,
+    db: Session = Depends(get_db),
+):
+    result = resolve_delivery_distance_from_store(
+        db=db,
+        vehicle_id=payload.vehicle_id,
+        dest_lat=payload.lat,
+        dest_lng=payload.lng,
+        dest_address=payload.address,
+    )
+    return create_response(request, status.HTTP_200_OK, "Đã tính khoảng cách và phí giao xe từ bản đồ", result)

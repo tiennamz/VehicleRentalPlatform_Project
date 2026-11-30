@@ -35,3 +35,5 @@ CLOUDINARY_API_SECRET = (os.getenv('CLOUDINARY_API_SECRET') or '').strip()
 PAYOS_CLIENT_ID = (os.getenv('PAYOS_CLIENT_ID') or '').strip()
 PAYOS_API_KEY = (os.getenv('PAYOS_API_KEY') or '').strip()
 PAYOS_CHECKSUM_KEY = (os.getenv('PAYOS_CHECKSUM_KEY') or '').strip()
+
+GOOGLE_MAPS_API_KEY = (os.getenv('GOOGLE_MAPS_API_KEY') or '').strip()

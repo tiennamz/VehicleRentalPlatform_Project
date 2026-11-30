@@ -39,11 +39,11 @@ INACTIVE_ORDER_STATUSES = {
 AVAILABLE_VEHICLE_STATUSES = {"Sẵn sàng", "Available"}
 
 
-MOTORBIKE_TYPES = {"Xe tay ga", "Xe số"}
-CAR_TYPES = {"Ô tô 4 chỗ", "Ô tô 7 chỗ", "Ô tô 16 chỗ"}
+MOTORBIKE_TYPES = {"Xe tay ga", "Xe số", "Xe máy", "Xe điện"}
+CAR_TYPES = {"Ô tô 4 chỗ", "Ô tô 7 chỗ", "Ô tô 16 chỗ", "Ô tô", "Xe ô tô"}
 
 MOTORBIKE_LICENSES = {"A1", "A"}
-CAR_LICENSES = {"B1", "C"}
+CAR_LICENSES = {"B", "B1", "B2", "C", "D", "E"}
 
 
 def get_utc_now() -> datetime:
@@ -74,18 +74,39 @@ def validate_user_age_18_plus(dob: Optional[date]) -> int:
     return age
 
 
+def _is_car_vehicle_type(vehicle_type: Optional[str]) -> bool:
+    if not vehicle_type:
+        return False
+    lowered = vehicle_type.strip().lower()
+    return vehicle_type in CAR_TYPES or "ô tô" in lowered or "o to" in lowered
+
+
+def _is_motorbike_vehicle_type(vehicle_type: Optional[str]) -> bool:
+    if not vehicle_type:
+        return False
+    lowered = vehicle_type.strip().lower()
+    return (
+        vehicle_type in MOTORBIKE_TYPES
+        or "xe máy" in lowered
+        or "tay ga" in lowered
+        or "xe số" in lowered
+        or "xe điện" in lowered
+    )
+
+
 def check_license_compatibility(vehicle_type: Optional[str], license_class: Optional[str]) -> bool:
     """
     Kiểm tra hạng giấy phép lái xe có phù hợp với loại phương tiện hay không.
-    - Xe máy (Xe tay ga, Xe số): cần bằng A1 hoặc A.
-    - Ô tô (4 chỗ, 7 chỗ, 16 chỗ): cần bằng B1 hoặc C.
+    - Xe máy (Xe tay ga, Xe số, Xe điện): cần bằng A1 hoặc A.
+    - Ô tô (4 chỗ, 7 chỗ, 16 chỗ): cần bằng B trở lên (B, B1, B2, C, D, E).
     """
     if not vehicle_type or not license_class:
         return False
-    if vehicle_type in MOTORBIKE_TYPES:
-        return license_class in MOTORBIKE_LICENSES
-    if vehicle_type in CAR_TYPES:
-        return license_class in CAR_LICENSES
+    normalized_class = license_class.strip().upper()
+    if _is_motorbike_vehicle_type(vehicle_type):
+        return normalized_class in MOTORBIKE_LICENSES
+    if _is_car_vehicle_type(vehicle_type):
+        return normalized_class in CAR_LICENSES
     return True
 
 
@@ -392,9 +413,13 @@ def create_rental_order(
         )
 
     if not check_license_compatibility(vehicle.type, license_record.license_class):
+        if _is_car_vehicle_type(vehicle.type):
+            req_msg = "Thuê ô tô yêu cầu bằng lái hạng B trở lên (B1, B2, C...)."
+        else:
+            req_msg = "Thuê xe máy yêu cầu bằng lái hạng A1 hoặc A."
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Hạng giấy phép lái xe ({license_record.license_class}) không phù hợp để thuê loại xe '{vehicle.type}'.",
+            detail=f"Hạng giấy phép lái xe ({license_record.license_class}) không phù hợp để thuê '{vehicle.type}'. {req_msg}",
         )
 
     # 3b. Kiểm tra trạng thái vật lý của xe (chặn nếu xe đang thuê, đang bảo trì hoặc đã xóa)

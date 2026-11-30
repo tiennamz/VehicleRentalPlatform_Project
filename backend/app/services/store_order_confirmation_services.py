@@ -8,7 +8,7 @@ Nghiệp vụ xử lý hạn xác nhận đơn 15 phút của cửa hàng (Task 
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 from fastapi import HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.order import Order
 from app.models.store import Store
@@ -59,13 +59,19 @@ def get_effective_deadline(order: Order, timeout_minutes: int) -> Optional[datet
     return None
 
 
-def serialize_store_order(db: Session, order: Order, now_utc: Optional[datetime] = None) -> Dict[str, Any]:
+def serialize_store_order(
+    db: Session,
+    order: Order,
+    now_utc: Optional[datetime] = None,
+    timeout_minutes: Optional[int] = None,
+) -> Dict[str, Any]:
     """
     Chuyển đối tượng Order thành dict trả về cho API cửa hàng / vận hành viên,
     kèm thông tin khách thuê, xe, cửa hàng và thời gian đếm ngược SLA (remaining_seconds).
     """
     now = now_utc or _now_utc_naive()
-    timeout_minutes = get_confirmation_timeout_minutes(db)
+    if timeout_minutes is None:
+        timeout_minutes = get_confirmation_timeout_minutes(db)
     deadline = get_effective_deadline(order, timeout_minutes)
 
     # Tính số giây còn lại trong hạn 15 phút và cờ quá hạn
@@ -78,9 +84,11 @@ def serialize_store_order(db: Session, order: Order, now_utc: Optional[datetime]
     elif order.order_status == STATUS_ESCALATED_OPERATOR:
         is_overdue = True
 
-    vehicle = db.query(Vehicle).filter(Vehicle.vehicle_id == order.vehicle_id).first()
-    store = db.query(Store).filter(Store.store_id == vehicle.store_id).first() if vehicle else None
-    renter = db.query(User).filter(User.user_id == order.renter_id).first()
+    vehicle = getattr(order, "vehicle", None) or db.query(Vehicle).filter(Vehicle.vehicle_id == order.vehicle_id).first()
+    store = (getattr(vehicle, "store", None) if vehicle else None) or (
+        db.query(Store).filter(Store.store_id == vehicle.store_id).first() if vehicle else None
+    )
+    renter = getattr(order, "renter", None) or db.query(User).filter(User.user_id == order.renter_id).first()
 
     # Ghép tên hiển thị của xe từ hãng + dòng xe (fallback sang loại xe nếu thiếu)
     vehicle_name = ""
@@ -276,8 +284,16 @@ def list_store_orders(
     """
     now = _now_utc_naive()
     escalate_overdue_orders(db, now_utc=now)
+    timeout_minutes = get_confirmation_timeout_minutes(db)
 
-    query = db.query(Order).join(Vehicle, Order.vehicle_id == Vehicle.vehicle_id)
+    query = (
+        db.query(Order)
+        .join(Vehicle, Order.vehicle_id == Vehicle.vehicle_id)
+        .options(
+            joinedload(Order.vehicle).joinedload(Vehicle.store),
+            joinedload(Order.renter),
+        )
+    )
     if store_id is not None:
         query = query.filter(Vehicle.store_id == store_id)
     elif owner_id is not None:
@@ -287,7 +303,7 @@ def list_store_orders(
         query = query.filter(Order.order_status == order_status)
 
     orders = query.order_by(Order.created_at.desc(), Order.order_id.desc()).all()
-    return [serialize_store_order(db, o, now_utc=now) for o in orders]
+    return [serialize_store_order(db, o, now_utc=now, timeout_minutes=timeout_minutes) for o in orders]
 
 
 def list_escalated_orders_for_operator(db: Session) -> List[Dict[str, Any]]:
@@ -297,11 +313,16 @@ def list_escalated_orders_for_operator(db: Session) -> List[Dict[str, Any]]:
     """
     now = _now_utc_naive()
     escalate_overdue_orders(db, now_utc=now)
+    timeout_minutes = get_confirmation_timeout_minutes(db)
 
     orders = (
         db.query(Order)
+        .options(
+            joinedload(Order.vehicle).joinedload(Vehicle.store),
+            joinedload(Order.renter),
+        )
         .filter(Order.order_status == STATUS_ESCALATED_OPERATOR)
         .order_by(Order.escalated_at.desc(), Order.order_id.desc())
         .all()
     )
-    return [serialize_store_order(db, o, now_utc=now) for o in orders]
+    return [serialize_store_order(db, o, now_utc=now, timeout_minutes=timeout_minutes) for o in orders]
