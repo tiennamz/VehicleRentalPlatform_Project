@@ -1228,7 +1228,12 @@ window.showToast = function (msg) {
       }
       popup.classList.add('is-open');
       try {
-        var res = await fetch(API_BASE + '/vehicles/my-store', { headers: getAuthHeaders(), cache: 'no-store' });
+        var responses = await Promise.all([
+          fetch(API_BASE + '/vehicles/my-store', { headers: getAuthHeaders(), cache: 'no-store' }),
+          fetch(API_BASE + '/stores/orders', { headers: getAuthHeaders(), cache: 'no-store' }).catch(function () { return null; })
+        ]);
+        var res = responses[0];
+        var ordRes = responses[1];
         if (!res.ok) {
           if (grid) {
             delete grid.dataset.vrpLoading;
@@ -1238,16 +1243,30 @@ window.showToast = function (msg) {
           }
           return;
         }
+        var rentingVehicleIds = {};
+        if (ordRes && ordRes.ok) {
+          var ordPayload = await ordRes.json().catch(function () { return {}; });
+          var ordList = (ordPayload && Array.isArray(ordPayload.data)) ? ordPayload.data : (Array.isArray(ordPayload) ? ordPayload : []);
+          ordList.forEach(function (o) {
+            if (String(o.order_status || '').trim() === 'Đang thuê' && o.vehicle_id != null) {
+              rentingVehicleIds[Number(o.vehicle_id)] = true;
+            }
+          });
+        }
         var rows = await res.json();
         if (Array.isArray(rows)) {
           if (grid) delete grid.dataset.vrpLoading;
           list = rows.map(function (v) {
+            var baseSt = mapStatusFromApi(v.status);
+            if (baseSt === 'Sẵn sàng' && rentingVehicleIds[Number(v.vehicle_id)]) {
+              baseSt = 'Đang thuê';
+            }
             return normalize({
               id: v.vehicle_id,
               isApi: true,
               name: [v.brand, v.model].filter(Boolean).join(' ').trim() || v.brand || 'Xe thuê',
               plate: v.license_plate,
-              status: mapStatusFromApi(v.status),
+              status: baseSt,
               price: Number(v.price) || 25000,
               image: (Array.isArray(v.images) && v.images[0]) ? v.images[0] : FALLBACK_IMG
             });

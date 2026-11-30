@@ -28,6 +28,103 @@
     });
   })();
 
+  // Màn hình chờ khi tải/chuyển trang để tránh lộ dữ liệu mẫu tĩnh trên HTML trước khi API DB tải xong
+  (function initGlobalPageLoader() {
+    if (typeof document === "undefined") return;
+    var styleId = "vrp-page-loader-style";
+    if (!document.getElementById(styleId)) {
+      var st = document.createElement("style");
+      st.id = styleId;
+      st.textContent =
+        "#vrpPageLoader{position:fixed;inset:0;z-index:99999;background:#f4f7f5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .25s ease,visibility .25s ease;opacity:1;visibility:visible;font-family:'Be Vietnam Pro','Segoe UI',Arial,sans-serif;}" +
+        "#vrpPageLoader.is-hidden{opacity:0;visibility:hidden;pointer-events:none;}" +
+        ".vrp-loader-spinner{width:44px;height:44px;border-radius:50%;border:4px solid #d1fae5;border-top-color:#079b70;animation:vrpSpin .8s linear infinite;}" +
+        ".vrp-loader-text{font-size:14px;font-weight:600;color:#0f4c36;letter-spacing:.2px;}" +
+        "@keyframes vrpSpin{to{transform:rotate(360deg);}}";
+      (document.head || document.documentElement).appendChild(st);
+    }
+
+    var loaderEl = document.createElement("div");
+    loaderEl.id = "vrpPageLoader";
+    loaderEl.setAttribute("aria-live", "polite");
+    loaderEl.innerHTML =
+      '<div class="vrp-loader-spinner" aria-hidden="true"></div>' +
+      '<div class="vrp-loader-text">Đang tải dữ liệu...</div>';
+    document.documentElement.appendChild(loaderEl);
+
+    var inFlightFetches = 0;
+    var pageLoaded = document.readyState === "complete";
+    var hiddenDone = false;
+    var hideTimer = null;
+
+    function hideLoaderNow() {
+      if (hiddenDone) return;
+      hiddenDone = true;
+      if (hideTimer) clearTimeout(hideTimer);
+      loaderEl.classList.add("is-hidden");
+    }
+
+    function scheduleHideIfReady() {
+      if (hiddenDone || !pageLoaded || inFlightFetches > 0) return;
+      if (hideTimer) clearTimeout(hideTimer);
+      hideTimer = setTimeout(hideLoaderNow, 150);
+    }
+
+    window.vrpShowPageLoader = function () {
+      hiddenDone = false;
+      loaderEl.classList.remove("is-hidden");
+    };
+    window.vrpHidePageLoader = hideLoaderNow;
+
+    if (typeof window.fetch === "function") {
+      var origFetch = window.fetch.bind(window);
+      window.fetch = function () {
+        inFlightFetches++;
+        if (hideTimer) {
+          clearTimeout(hideTimer);
+          hideTimer = null;
+        }
+        return origFetch.apply(window, arguments).then(
+          function (res) {
+            inFlightFetches = Math.max(0, inFlightFetches - 1);
+            scheduleHideIfReady();
+            return res;
+          },
+          function (err) {
+            inFlightFetches = Math.max(0, inFlightFetches - 1);
+            scheduleHideIfReady();
+            throw err;
+          }
+        );
+      };
+    }
+
+    window.addEventListener("load", function () {
+      pageLoaded = true;
+      setTimeout(scheduleHideIfReady, 180);
+    });
+    window.addEventListener("pageshow", function (ev) {
+      if (ev.persisted) hideLoaderNow();
+    });
+
+    // Chốt an toàn tối đa 3.5 giây để không bao giờ bị kẹt màn hình chờ
+    setTimeout(hideLoaderNow, 3500);
+
+    // Hiện lại loader ngay khi người dùng bấm chuyển sang trang nội bộ khác
+    document.addEventListener("click", function (e) {
+      var a = e.target && e.target.closest ? e.target.closest("a") : null;
+      if (!a) return;
+      if (a.target && a.target !== "_self") return;
+      if (a.hasAttribute("download")) return;
+      var href = (a.getAttribute("href") || "").trim();
+      if (!href || href.charAt(0) === "#" || /^(mailto:|tel:|javascript:)/i.test(href)) return;
+      if (/^https?:\/\//i.test(href) && href.indexOf(window.location.origin) !== 0) return;
+      if (!e.defaultPrevented) {
+        window.vrpShowPageLoader();
+      }
+    });
+  })();
+
   var STORE_PAGES = [
     "store-dashboard.html",
     "store-homepage.html",

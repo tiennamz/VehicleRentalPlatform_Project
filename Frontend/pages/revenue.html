@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <script src="../js/auth-guard.js"></script>
-  <script src="../js/revenue.js" defer></script>
+  <script src="../js/auth-guard.js?v=20261130f"></script>
+  <script src="../js/revenue.js?v=20261130f" defer></script>
 
 
 
@@ -121,12 +121,9 @@
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px" class="rev-grid">
       <div class="card">
         <h3 style="margin-bottom:16px">Top xe doanh thu</h3>
-        <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f0f4f2"><span>1. Yamaha Exciter 155</span><strong style="color:var(--primary)">12,4tr</strong></div>
-        <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f0f4f2"><span>2. Honda Air Blade 160</span><strong style="color:var(--primary)">9,8tr</strong></div>
-        <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f0f4f2"><span>3. Honda SH 150i</span><strong style="color:var(--primary)">7,1tr</strong></div>
-        <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f0f4f2"><span>4. Honda Vision 2024</span><strong style="color:var(--primary)">6,2tr</strong></div>
-        <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f0f4f2"><span>5. Winner X</span><strong style="color:var(--primary)">4,5tr</strong></div>
-        <div style="display:flex;justify-content:space-between;padding:10px 0"><span>6. Feliz S + khác</span><strong style="color:var(--primary)">5,8tr</strong></div>
+        <div id="topVehiclesRevenueList">
+          <div style="padding:10px 0;color:var(--muted);font-size:13px">Đang tải dữ liệu từ hệ thống...</div>
+        </div>
       </div>
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px">
@@ -142,27 +139,16 @@
         <p style="margin-top:14px;font-size:13px;color:var(--muted)" id="br09RuleCaption">BR-09: Hoa hồng 12% chỉ tính trên tiền thuê xe, KHÔNG tính trên phí giao nhận. Cửa hàng nhận 88% tiền thuê + 100% phí giao nhận.</p>
       </div>
     </div>
-    <div class="card" style="margin-top:18px"
-      data-data-area data-skeleton="rows" data-skeleton-count="3"
+    <div class="card" style="margin-top:18px" id="recentTransactionsCard"
+      data-data-area data-target="#recentTransactionsList" data-skeleton="rows" data-skeleton-count="3"
       data-item=".rev-row"
+      data-empty="none"
       data-empty-icon="💳"
       data-empty-title="Chưa có giao dịch nào"
       data-empty-text="Các giao dịch gần đây sẽ hiển thị tại đây.">
       <h3 style="margin-bottom:12px">Giao dịch gần đây</h3>
-      <div class="rev-row" style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f0f4f2;font-size:13.5px;flex-wrap:wrap;gap:8px">
-        <span>ORD-8910 · Phạm Hương · Air Blade</span><span style="color:var(--muted)">12/11</span><strong style="color:var(--primary)">+360.000đ</strong>
-      </div>
-      <div class="rev-row" style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f0f4f2;font-size:13.5px;flex-wrap:wrap;gap:8px">
-        <span>ORD-8902 · Đỗ Minh · Exciter</span><span style="color:var(--muted)">11/11</span><strong style="color:var(--primary)">+440.000đ</strong>
-      </div>
-      <div class="rev-row" style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f0f4f2;font-size:13.5px;flex-wrap:wrap;gap:8px">
-        <span>ORD-8899 · Trần Bình · Vision</span><span style="color:var(--muted)">09/11</span><strong style="color:var(--primary)">+300.000đ</strong>
-      </div>
-      <div class="rev-row" style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f0f4f2;font-size:13.5px;flex-wrap:wrap;gap:8px">
-        <span>ORD-8880 · Lý An · SH Mode</span><span style="color:var(--muted)">07/11</span><strong style="color:var(--primary)">+400.000đ</strong>
-      </div>
-      <div class="rev-row" style="display:flex;justify-content:space-between;padding:10px 0;font-size:13.5px;flex-wrap:wrap;gap:8px">
-        <span>Hoàn cọc ORD-8875</span><span style="color:var(--muted)">06/11</span><strong style="color:var(--danger)">−500.000đ</strong>
+      <div id="recentTransactionsList">
+        <div style="padding:10px 0;color:var(--muted);font-size:13px">Đang tải giao dịch từ hệ thống...</div>
       </div>
     </div>
   </main>

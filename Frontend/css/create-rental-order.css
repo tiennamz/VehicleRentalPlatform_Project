@@ -1564,6 +1564,25 @@ body > .footer { margin-top: auto; }
     .cro-delivery-hint { display: flex; flex-direction: column; justify-content: center; padding: 10px 12px; background: #ecfdf5; border-radius: 10px; border: 1px solid var(--mint-soft); }
     .cro-delivery-hint strong { font-size: 12.5px; color: var(--primary-dark); }
     .cro-delivery-hint p { font-size: 12px; color: #065f46; margin-top: 2px; }
+    .cro-address-row { display: flex; gap: 8px; align-items: stretch; }
+    .cro-address-row input { flex: 1; min-width: 0; }
+    .cro-btn-map-search { padding: 0 16px; border: none; border-radius: 10px; background: var(--primary); color: #fff; font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap; transition: background .2s ease; }
+    .cro-btn-map-search:hover { background: var(--primary-dark); }
+    .cro-btn-map-search:disabled { opacity: .65; cursor: not-allowed; }
+    .cro-place-results { margin-top: 8px; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; overflow: hidden; box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08); }
+    .cro-place-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 10px 12px; border: none; border-bottom: 1px solid #f1f5f9; background: #fff; text-align: left; cursor: pointer; transition: background .15s ease; }
+    .cro-place-item:last-child { border-bottom: none; }
+    .cro-place-item:hover { background: #ecfdf5; }
+    .cro-place-item-title { font-size: 13px; font-weight: 600; color: #0f172a; }
+    .cro-place-item-addr { font-size: 12px; color: #475569; margin-top: 2px; }
+    .cro-place-item-action { font-size: 12px; font-weight: 700; color: var(--primary); white-space: nowrap; }
+    .cro-confirmed-place { background: #fff; border: 1px solid #86efac; border-radius: 12px; padding: 12px; }
+    .cro-confirmed-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .cro-confirmed-head strong { font-size: 13.5px; color: #065f46; display: block; }
+    .cro-confirmed-head p { font-size: 12.5px; color: #334155; margin-top: 2px; }
+    .cro-confirmed-badge { padding: 4px 10px; border-radius: 999px; background: #dcfce7; color: #166534; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+    .cro-confirmed-badge.out-of-range { background: #fee2e2; color: #991b1b; }
+    .cro-map-frame { width: 100%; height: 210px; border: 1px solid #e2e8f0; border-radius: 10px; display: block; }
 
     .cro-right { position: sticky; top: 84px; }
     .cro-summary-head { margin-bottom: 14px; }

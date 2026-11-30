@@ -7,10 +7,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../css/create-rental-order.css">
+  <link rel="stylesheet" href="../css/create-rental-order.css?v=20261130">
   <script src="../js/auth-guard.js"></script>
   <script src="../js/vehicle-api.js" defer></script>
-  <script src="../js/create-rental-order.js" defer></script>
+  <script src="../js/create-rental-order.js?v=20261130" defer></script>
 </head>
 <body>
   <header class="header">
@@ -129,13 +129,31 @@
 
           <div class="cro-delivery-box" id="deliveryDetailsBox" hidden>
             <div class="cro-grid-2">
-              <label class="cro-field cro-span-2">
-                <span>Địa chỉ giao xe <b class="cro-req">*</b></span>
-                <input type="text" id="deliveryAddress" maxlength="255" placeholder="VD: 123 Thùy Vân, Phường Thắng Tam, Vũng Tàu">
-              </label>
+              <div class="cro-field cro-span-2">
+                <span>Địa chỉ giao xe (tìm &amp; xác nhận trên bản đồ) <b class="cro-req">*</b></span>
+                <div class="cro-address-row">
+                  <input type="text" id="deliveryAddress" maxlength="255" placeholder="Nhập tên đường, địa điểm (VD: Cầu Rồng, Đà Nẵng)">
+                  <button type="button" class="cro-btn-map-search" id="btnSearchDeliveryPlace">
+                    Tìm địa điểm
+                  </button>
+                </div>
+                <div class="cro-place-results" id="deliveryPlaceResults" hidden></div>
+              </div>
+
+              <div class="cro-confirmed-place cro-span-2" id="deliveryConfirmedBox" hidden>
+                <div class="cro-confirmed-head">
+                  <div>
+                    <strong id="confirmedPlaceTitle">Địa điểm giao xe đã xác nhận</strong>
+                    <p id="confirmedPlaceMeta"></p>
+                  </div>
+                  <span class="cro-confirmed-badge" id="confirmedPlaceBadge">Đã xác nhận</span>
+                </div>
+                <iframe id="deliveryMapFrame" class="cro-map-frame" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Bản đồ xác nhận địa điểm giao xe"></iframe>
+              </div>
+
               <label class="cro-field">
-                <span>Khoảng cách ước tính (km) <b class="cro-req">*</b></span>
-                <input type="number" id="deliveryDistanceKm" min="0.5" max="15" step="0.5" value="3" placeholder="VD: 3">
+                <span>Khoảng cách từ cửa hàng (km) <b class="cro-req">*</b></span>
+                <input type="number" id="deliveryDistanceKm" min="0.5" max="15" step="0.1" value="" placeholder="Tự tính sau khi xác nhận địa điểm" readonly>
               </label>
               <div class="cro-delivery-hint">
                 <strong>Công thức phí giao nhận</strong>

@@ -645,14 +645,17 @@ window.showToast = function (msg) {
 
     if (state.deliveryMethod === "Giao tận nơi") {
       if (!state.deliveryAddress || !state.deliveryAddress.trim()) {
-        return { error: "Vui lòng nhập địa chỉ giao xe khi chọn Giao tận nơi." };
+        return { error: "Vui lòng nhập địa chỉ giao xe và bấm Tìm địa điểm để xác nhận trên bản đồ." };
+      }
+      if (!confirmedDeliveryPlace) {
+        return { error: "Vui lòng chọn và xác nhận địa điểm giao xe từ bản đồ để tính khoảng cách & phí vận chuyển." };
       }
       var dist = parseFloat(state.deliveryDistanceKm);
       if (isNaN(dist) || dist <= 0) {
-        return { error: "Khoảng cách giao xe phải lớn hơn 0 km." };
+        return { error: "Chưa có khoảng cách giao xe hợp lệ từ bản đồ." };
       }
       if (dist > DEFAULT_DELIVERY.maxRadiusKm) {
-        return { error: "Khoảng cách giao xe vượt quá bán kính tối đa " + DEFAULT_DELIVERY.maxRadiusKm + " km." };
+        return { error: "Khoảng cách giao xe (" + dist + " km) vượt quá bán kính tối đa " + DEFAULT_DELIVERY.maxRadiusKm + " km." };
       }
       deliveryFee = Math.round(DEFAULT_DELIVERY.baseFee + dist * DEFAULT_DELIVERY.feePerKm);
     }
@@ -747,6 +750,7 @@ window.showToast = function (msg) {
       if (bkUnitPriceEl) bkUnitPriceEl.textContent = formatVnd(unitPrice) + " / giờ";
       if (typeof syncSummary === "function") syncSummary();
       if (typeof loadBookedSlotsNotice === "function") loadBookedSlotsNotice(vehicleId);
+      if (typeof checkUserLicenseEligibility === "function") checkUserLicenseEligibility();
     })
     .catch(function () {});
 
@@ -860,6 +864,75 @@ window.showToast = function (msg) {
   var latestPricing = null;
   var calcTimer = null;
   var calcSeq = 0;
+  var licenseBlockReason = "";
+  var cachedUserProfile = null;
+
+  function evaluateLicenseForVehicleType(vType, profile) {
+    if (!profile) return "";
+    var lic = profile.driver_license;
+    if (!lic || !lic.license_number) {
+      return "Tài khoản chưa cập nhật giấy phép lái xe. Vui lòng cập nhật GPLX trong Hồ sơ cá nhân trước khi đặt xe.";
+    }
+    if (lic.verification_status !== "Đã xác thực") {
+      return "Giấy phép lái xe (Hạng " + (lic.license_class || "?") + ") hiện ở trạng thái '" + (lic.verification_status || "Chờ xác thực") + "', chưa đủ điều kiện đặt xe.";
+    }
+    if (lic.expiry_date) {
+      var exp = new Date(lic.expiry_date);
+      if (!isNaN(exp.getTime()) && exp < new Date()) {
+        return "Giấy phép lái xe (Hạng " + (lic.license_class || "?") + ") đã hết hạn, vui lòng cập nhật GPLX mới.";
+      }
+    }
+    var licClass = String(lic.license_class || "").trim().toUpperCase();
+    var vtLower = String(vType || "").trim().toLowerCase();
+    var isCar = vtLower.indexOf("ô tô") >= 0 || vtLower.indexOf("o to") >= 0;
+    var isMotorbike = !isCar && (
+      vtLower.indexOf("xe máy") >= 0 ||
+      vtLower.indexOf("tay ga") >= 0 ||
+      vtLower.indexOf("xe số") >= 0 ||
+      vtLower.indexOf("xe điện") >= 0
+    );
+    if (isCar) {
+      if (["B", "B1", "B2", "C", "D", "E"].indexOf(licClass) === -1) {
+        return "Không đúng loại bằng lái: Thuê xe ô tô (" + vType + ") yêu cầu bằng lái hạng B trở lên. Bằng hiện tại của bạn là hạng " + (licClass || "chưa rõ") + ".";
+      }
+    } else if (isMotorbike) {
+      if (["A1", "A"].indexOf(licClass) === -1) {
+        return "Không đúng loại bằng lái: Thuê xe máy (" + vType + ") yêu cầu bằng lái hạng A1 hoặc A. Bằng hiện tại của bạn là hạng " + (licClass || "chưa rõ") + ".";
+      }
+    }
+    return "";
+  }
+
+  function applyLicenseBlockState() {
+    if (!cachedUserProfile) return;
+    licenseBlockReason = evaluateLicenseForVehicleType(vehicleType, cachedUserProfile);
+    if (licenseBlockReason) {
+      showError(licenseBlockReason);
+      if (btnPayEl) btnPayEl.disabled = true;
+    }
+  }
+
+  function checkUserLicenseEligibility() {
+    if (cachedUserProfile) {
+      applyLicenseBlockState();
+      return;
+    }
+    var tokenMatch = document.cookie.match(/(?:^|;\s*)access_token=([^;]+)/);
+    var accessToken = tokenMatch ? decodeURIComponent(tokenMatch[1]) : "";
+    if (!accessToken) return;
+    fetch(API_BASE + "/users/me/profile", {
+      headers: { "Authorization": "Bearer " + accessToken }
+    })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (json) {
+        var prof = (json && json.data) ? json.data : json;
+        if (!prof) return;
+        cachedUserProfile = prof;
+        applyLicenseBlockState();
+      })
+      .catch(function () {});
+  }
+  checkUserLicenseEligibility();
 
   function renderPricing(pricing, state) {
     latestPricing = pricing;
@@ -878,8 +951,13 @@ window.showToast = function (msg) {
       if (btnPayEl) btnPayEl.disabled = true;
       return;
     }
-    showError("");
-    if (btnPayEl) btnPayEl.disabled = false;
+    if (licenseBlockReason) {
+      showError(licenseBlockReason);
+      if (btnPayEl) btnPayEl.disabled = true;
+    } else {
+      showError("");
+      if (btnPayEl) btnPayEl.disabled = false;
+    }
 
     var hoursCount = pricing.duration_hours || pricing.duration_days || 1;
     if (durationBadgeEl) durationBadgeEl.textContent = hoursCount + " giờ";
@@ -953,6 +1031,149 @@ window.showToast = function (msg) {
       if (seq !== calcSeq || !apiResult) return;
       renderPricing(apiResult, state);
     }, 260);
+  }
+
+  var btnSearchPlaceEl = document.getElementById("btnSearchDeliveryPlace");
+  var placeResultsEl = document.getElementById("deliveryPlaceResults");
+  var confirmedBoxEl = document.getElementById("deliveryConfirmedBox");
+  var confirmedTitleEl = document.getElementById("confirmedPlaceTitle");
+  var confirmedMetaEl = document.getElementById("confirmedPlaceMeta");
+  var confirmedBadgeEl = document.getElementById("confirmedPlaceBadge");
+  var deliveryMapFrameEl = document.getElementById("deliveryMapFrame");
+  var confirmedDeliveryPlace = null;
+
+  function clearConfirmedDeliveryPlace() {
+    confirmedDeliveryPlace = null;
+    if (confirmedBoxEl) confirmedBoxEl.hidden = true;
+    if (deliveryDistanceEl) deliveryDistanceEl.value = "";
+  }
+
+  async function selectAndConfirmPlace(place) {
+    if (!place) return;
+    if (placeResultsEl) placeResultsEl.hidden = true;
+    if (btnSearchPlaceEl) {
+      btnSearchPlaceEl.disabled = true;
+      btnSearchPlaceEl.textContent = "Đang tính km...";
+    }
+    try {
+      var res = await fetch(API_BASE + "/delivery-config/resolve-distance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          vehicle_id: vehicleId || null,
+          address: place.formatted_address || place.name,
+          lat: place.lat,
+          lng: place.lng
+        })
+      });
+      var raw = await res.json().catch(function () { return {}; });
+      if (!res.ok) {
+        showError(raw.detail || "Không thể tính khoảng cách từ cửa hàng tới địa điểm này.");
+        return;
+      }
+      var resolved = (raw && raw.data) ? raw.data : raw;
+      confirmedDeliveryPlace = resolved;
+
+      if (deliveryAddressEl) deliveryAddressEl.value = resolved.dest_address || place.formatted_address;
+      if (deliveryDistanceEl) deliveryDistanceEl.value = String(resolved.distance_km);
+
+      if (confirmedBoxEl) confirmedBoxEl.hidden = false;
+      if (confirmedTitleEl) confirmedTitleEl.textContent = resolved.dest_address || place.name;
+      if (confirmedMetaEl) {
+        var metaParts = [
+          "Từ " + (resolved.store_name || "cửa hàng") + ": " + resolved.distance_km + " km"
+        ];
+        if (resolved.duration_text) metaParts.push(resolved.duration_text);
+        metaParts.push("Phí giao: " + formatVnd(resolved.delivery_fee));
+        confirmedMetaEl.textContent = metaParts.join(" · ");
+      }
+      if (confirmedBadgeEl) {
+        if (resolved.within_radius) {
+          confirmedBadgeEl.textContent = "Đã xác nhận";
+          confirmedBadgeEl.classList.remove("out-of-range");
+        } else {
+          confirmedBadgeEl.textContent = "Ngoài bán kính " + resolved.max_delivery_radius_km + " km";
+          confirmedBadgeEl.classList.add("out-of-range");
+        }
+      }
+      if (deliveryMapFrameEl && resolved.dest_lat != null && resolved.dest_lng != null) {
+        deliveryMapFrameEl.src =
+          "https://maps.google.com/maps?q=" +
+          encodeURIComponent(resolved.dest_lat + "," + resolved.dest_lng) +
+          "&z=15&output=embed";
+      }
+      refreshPricing();
+    } catch (err) {
+      showError("Không thể kết nối dịch vụ bản đồ để tính khoảng cách.");
+    } finally {
+      if (btnSearchPlaceEl) {
+        btnSearchPlaceEl.disabled = false;
+        btnSearchPlaceEl.textContent = "Tìm địa điểm";
+      }
+    }
+  }
+
+  async function searchDeliveryPlaces() {
+    if (!deliveryAddressEl || !placeResultsEl) return;
+    var q = deliveryAddressEl.value.trim();
+    if (q.length < 2) {
+      showError("Vui lòng nhập ít nhất 2 ký tự địa chỉ để tìm kiếm trên bản đồ.");
+      return;
+    }
+    showError("");
+    if (btnSearchPlaceEl) {
+      btnSearchPlaceEl.disabled = true;
+      btnSearchPlaceEl.textContent = "Đang tìm...";
+    }
+    try {
+      var url = API_BASE + "/delivery-config/places?q=" + encodeURIComponent(q) + (vehicleId ? "&vehicle_id=" + encodeURIComponent(vehicleId) : "");
+      var res = await fetch(url);
+      var raw = await res.json().catch(function () { return {}; });
+      var list = (raw && raw.data) ? raw.data : (Array.isArray(raw) ? raw : []);
+      placeResultsEl.innerHTML = "";
+      if (!res.ok || !list.length) {
+        placeResultsEl.hidden = false;
+        placeResultsEl.innerHTML = '<div style="padding:10px 12px;font-size:12.5px;color:#64748b;">Không tìm thấy địa điểm phù hợp. Hãy thử nhập rõ tên đường/quận/thành phố hơn.</div>';
+        return;
+      }
+      list.forEach(function (item) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cro-place-item";
+        btn.innerHTML =
+          '<div><div class="cro-place-item-title"></div><div class="cro-place-item-addr"></div></div>' +
+          '<span class="cro-place-item-action">Xác nhận →</span>';
+        btn.querySelector(".cro-place-item-title").textContent = item.name || item.formatted_address;
+        btn.querySelector(".cro-place-item-addr").textContent = item.formatted_address || "";
+        btn.addEventListener("click", function () { selectAndConfirmPlace(item); });
+        placeResultsEl.appendChild(btn);
+      });
+      placeResultsEl.hidden = false;
+    } catch (err) {
+      showError("Không thể tìm địa điểm trên bản đồ.");
+    } finally {
+      if (btnSearchPlaceEl) {
+        btnSearchPlaceEl.disabled = false;
+        btnSearchPlaceEl.textContent = "Tìm địa điểm";
+      }
+    }
+  }
+
+  if (btnSearchPlaceEl) {
+    btnSearchPlaceEl.addEventListener("click", searchDeliveryPlaces);
+  }
+  if (deliveryAddressEl) {
+    deliveryAddressEl.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && getSelectedDeliveryMethod() === "Giao tận nơi") {
+        e.preventDefault();
+        searchDeliveryPlaces();
+      }
+    });
+    deliveryAddressEl.addEventListener("input", function () {
+      if (confirmedDeliveryPlace && deliveryAddressEl.value.trim() !== (confirmedDeliveryPlace.dest_address || "").trim()) {
+        clearConfirmedDeliveryPlace();
+      }
+    });
   }
 
   [startDateEl, startHourEl, endDateEl, endHourEl, deliveryAddressEl, deliveryDistanceEl].forEach(function (node) {

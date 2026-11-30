@@ -1213,9 +1213,6 @@ window.showToast = function (msg) {
           if (locationStatusEl) {
             locationStatusEl.textContent = "Vị trí của bạn (" + userCoords.lat.toFixed(3) + ", " + userCoords.lng.toFixed(3) + ")";
           }
-          if (sortSelect && sortSelect.value !== "distance-asc") {
-            sortSelect.value = "distance-asc";
-          }
           applyFiltersAndSort();
         },
         function () {

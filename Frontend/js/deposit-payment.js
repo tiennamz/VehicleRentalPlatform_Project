@@ -176,7 +176,8 @@ function applyOrderToUI(order, vehicleDetail) {
     if (ratingObj) {
         const rv = document.getElementById("vehicleRatingValue");
         const rc = document.getElementById("vehicleTripCount");
-        if (rv) rv.textContent = Number(ratingObj.average_rating || 0).toFixed(1).replace(/\.0$/, "");
+        const avgVal = ratingObj.average != null ? ratingObj.average : (ratingObj.average_rating || 0);
+        if (rv) rv.textContent = Number(avgVal).toFixed(2).replace(/\.?0+$/, "");
         if (rc) rc.textContent = "(" + (ratingObj.total_reviews || 0) + " đánh giá)";
     }
     if (storeObj) {
@@ -246,7 +247,7 @@ async function loadOrderFromDatabase() {
         let vehicleDetail = null;
         if (order.vehicle_id) {
             try {
-                const vRes = await fetch(apiBase + "/vehicles/" + encodeURIComponent(order.vehicle_id));
+                const vRes = await fetch(apiBase + "/vehicles/" + encodeURIComponent(order.vehicle_id) + "/detail");
                 if (vRes.ok) {
                     const vJson = await vRes.json().catch(() => ({}));
                     vehicleDetail = (vJson && vJson.data) ? vJson.data : vJson;
@@ -722,15 +723,7 @@ if (simulatePayosPaidBtn) {
     });
 }
 
-// Giả lập thanh toán thành công (ghi nhận vào DB nếu đã có đơn thuê)
-successButton.addEventListener("click", function () {
-    simulateDepositPaymentSuccess(successButton);
-});
-
-// Giả lập thanh toán thất bại
-failButton.addEventListener("click", function () {
-    openResult("failed");
-});
+// Đã gỡ bỏ các nút Kiểm thử giao diện (successButton / failButton) trên card thanh toán
 
 // Thử thanh toán lại
 retryButton.addEventListener("click", function () {

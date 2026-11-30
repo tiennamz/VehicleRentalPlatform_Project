@@ -945,6 +945,14 @@ window.showToast = function (msg) {
 
   function getHeaders() {
     var h = { "Content-Type": "application/json" };
+    var tokenMatch = document.cookie.match(/(?:^|;\s*)access_token=([^;]+)/);
+    var token = tokenMatch ? decodeURIComponent(tokenMatch[1]) : "";
+    if (!token) {
+      try {
+        token = localStorage.getItem("access_token") || localStorage.getItem("vrp_access_token") || sessionStorage.getItem("access_token") || "";
+      } catch (e) {}
+    }
+    if (token) h["Authorization"] = "Bearer " + token;
     if (window.VRPAuth && window.VRPAuth.userId) h["X-User-Id"] = String(window.VRPAuth.userId);
     return h;
   }
@@ -979,25 +987,122 @@ window.showToast = function (msg) {
     });
   }
 
+  function renderTopVehiclesAndTransactions(orders) {
+    var topEl = document.getElementById("topVehiclesRevenueList");
+    var txEl = document.getElementById("recentTransactionsList");
+    var completed = (orders || []).filter(function (o) {
+      var st = String(o.order_status || "");
+      return st === "Hoàn thành" || st === "Hoàn tất" || st === "Completed";
+    });
+
+    if (topEl) {
+      var byVehicle = {};
+      completed.forEach(function (o) {
+        var vName = o.vehicle_name || ("Xe #" + o.vehicle_id);
+        byVehicle[vName] = (byVehicle[vName] || 0) + Number(o.total_amount || o.rental_amount || 0);
+      });
+      var ranked = Object.keys(byVehicle)
+        .map(function (k) { return { name: k, amount: byVehicle[k] }; })
+        .sort(function (a, b) { return b.amount - a.amount; })
+        .slice(0, 6);
+      if (!ranked.length) {
+        topEl.innerHTML = '<div style="padding:10px 0;color:var(--muted);font-size:13px">Chưa có doanh thu theo xe.</div>';
+      } else {
+        topEl.innerHTML = ranked.map(function (item, idx) {
+          var border = idx < ranked.length - 1 ? "border-bottom:1px solid #f0f4f2;" : "";
+          var shortAmt = item.amount >= 1000000
+            ? (item.amount / 1000000).toFixed(1).replace(".", ",") + "tr"
+            : formatVnd(item.amount);
+          return '<div style="display:flex;justify-content:space-between;padding:10px 0;' + border + '">' +
+            '<span>' + (idx + 1) + '. ' + item.name + '</span>' +
+            '<strong style="color:var(--primary)">' + shortAmt + '</strong>' +
+            '</div>';
+        }).join("");
+      }
+    }
+
+    if (txEl) {
+      var txArea = txEl.closest("[data-data-area]");
+      var paidOrActive = (orders || []).filter(function (o) {
+        var st = String(o.order_status || o.status || "").trim();
+        return st === "Hoàn thành" || st === "Hoàn tất" || st === "Completed" || st === "Đang thuê";
+      }).sort(function (a, b) {
+        return (Number(b.order_id) || 0) - (Number(a.order_id) || 0);
+      }).slice(0, 10);
+      if (!paidOrActive.length) {
+        txEl.innerHTML = "";
+        if (txArea) {
+          delete txArea.dataset.empty;
+          if (window.VRPDataState) window.VRPDataState.refresh(txArea);
+        } else {
+          txEl.innerHTML = '<div style="padding:10px 0;color:var(--muted);font-size:13px">Chưa có giao dịch gần đây.</div>';
+        }
+      } else {
+        txEl.innerHTML = paidOrActive.map(function (o, idx) {
+          var border = idx < paidOrActive.length - 1 ? "border-bottom:1px solid #f0f4f2;" : "";
+          var st = String(o.order_status || o.status || "").trim();
+          var dtRaw = st === "Đang thuê" ? (o.created_at || o.start_time) : (o.end_time || o.created_at);
+          var dt = new Date(dtRaw || Date.now());
+          var dateStr = isNaN(dt.getTime()) ? "—" : (String(dt.getDate()).padStart(2, "0") + "/" + String(dt.getMonth() + 1).padStart(2, "0"));
+          var amt = st === "Đang thuê" ? Number(o.deposit_amount || 0) : Number(o.total_amount || 0);
+          var labelSuffix = st === "Đang thuê" ? " (Đã cọc)" : "";
+          return '<div class="rev-row" style="display:grid;grid-template-columns:minmax(0,1fr) 96px minmax(130px,1fr);align-items:center;padding:11px 0;' + border + 'font-size:13.5px;gap:12px">' +
+            '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (o.order_code || ("ORD-" + o.order_id)) + ' · ' + (o.renter_name || "Khách") + ' · ' + (o.vehicle_name || "") + labelSuffix + '</span>' +
+            '<span style="color:var(--muted);text-align:center;font-variant-numeric:tabular-nums">' + dateStr + '</span>' +
+            '<strong style="color:var(--primary);text-align:right;font-variant-numeric:tabular-nums">+' + formatVnd(amt) + '</strong>' +
+            '</div>';
+        }).join("");
+        txEl.style.display = "";
+        if (txArea) {
+          delete txArea.dataset.empty;
+          txArea.style.display = "";
+          if (window.VRPDataState) window.VRPDataState.refresh(txArea);
+        }
+      }
+    }
+  }
+
   /* Nạp dữ liệu đối soát tuần từ Backend (fallback sang demo BR-09 khi offline) */
   async function loadReconciliation() {
     renderReconciliation(currentWeeks);
     var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-    var timer = controller ? setTimeout(function () { controller.abort(); }, 2000) : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 30000) : null;
     try {
-      var res = await fetch(API_BASE + "/reconciliation/weekly?weeks=4", {
+      var recPromise = fetch(API_BASE + "/reconciliation/weekly?weeks=5", {
         headers: getHeaders(),
+        cache: "no-store",
         signal: controller ? controller.signal : undefined
+      }).catch(function () { return null; });
+
+      var ordPromise = fetch(API_BASE + "/stores/orders", {
+        headers: getHeaders(),
+        cache: "no-store",
+        signal: controller ? controller.signal : undefined
+      }).catch(function () { return null; });
+
+      // Hiển thị ngay Giao dịch gần đây & Top xe ngay khi /stores/orders trả về mà không cần chờ API kia
+      ordPromise.then(async function (ordRes) {
+        if (ordRes && ordRes.ok) {
+          var oJson = await ordRes.json().catch(function () { return {}; });
+          var orders = (oJson && oJson.data) ? oJson.data : (Array.isArray(oJson) ? oJson : []);
+          renderTopVehiclesAndTransactions(orders);
+        } else {
+          renderTopVehiclesAndTransactions([]);
+        }
       });
-      if (!res.ok) return;
-      var payload = await res.json();
-      if (payload && payload.data && Array.isArray(payload.data.stores) && payload.data.stores.length > 0) {
-        var firstStore = payload.data.stores[0];
-        activeStoreId = firstStore.store_id;
-        if (Array.isArray(firstStore.weeks) && firstStore.weeks.length > 0) {
-          renderReconciliation(firstStore.weeks.map(calcWeekBr09));
+
+      var res = await recPromise;
+      if (res && res.ok) {
+        var payload = await res.json();
+        if (payload && payload.data && Array.isArray(payload.data.stores) && payload.data.stores.length > 0) {
+          var firstStore = payload.data.stores[0];
+          activeStoreId = firstStore.store_id;
+          if (Array.isArray(firstStore.weeks) && firstStore.weeks.length > 0) {
+            renderReconciliation(firstStore.weeks.map(calcWeekBr09));
+          }
         }
       }
+      await ordPromise;
     } catch (err) { /* giữ dữ liệu demo khi chưa bật Backend */ }
     finally { if (timer) clearTimeout(timer); }
   }

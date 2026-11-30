@@ -253,49 +253,51 @@ function vrpOrderRange(order) {
   });
 })();
 
-/* ===== JS RIÊNG CỦA TRANG ===== */
-// FR-34: Dữ liệu minh họa cho Dashboard cửa hàng
-const orderStatusData = [
-    { name: "Chờ xác nhận", count: 12, className: "pending" },
-    { name: "Đã xác nhận", count: 20, className: "confirmed" },
-    { name: "Đang thuê", count: 18, className: "renting" },
-    { name: "Hoàn tất", count: 30, className: "done" },
-    { name: "Đã hủy", count: 6, className: "cancelled" }
+/* ===== JS RIÊNG CỦA TRANG: ĐỒNG BỘ DỮ LIỆU THẬT TỪ DB ===== */
+const DASH_API_BASE = (window.VRP_API_BASE || "http://127.0.0.1:8000").replace(/\/+$/, "");
+
+function getDashAccessToken() {
+    const m = document.cookie.match(/(?:^|;\s*)access_token=([^;]+)/);
+    if (m && m[1]) return decodeURIComponent(m[1]);
+    try { return localStorage.getItem("access_token") || sessionStorage.getItem("access_token") || ""; } catch (e) { return ""; }
+}
+
+let orderStatusData = [
+    { name: "Chờ xác nhận", count: 0, className: "pending" },
+    { name: "Đã xác nhận", count: 0, className: "confirmed" },
+    { name: "Đang thuê", count: 0, className: "renting" },
+    { name: "Hoàn tất", count: 0, className: "done" },
+    { name: "Đã hủy", count: 0, className: "cancelled" }
 ];
 
-const weeklyRevenue = [
-    { label: "Tuần 1", value: 8200000 },
-    { label: "Tuần 2", value: 12800000 },
-    { label: "Tuần 3", value: 9600000 },
-    { label: "Tuần 4", value: 11900000 }
+let weeklyRevenue = [
+    { label: "Tuần 1", value: 0 },
+    { label: "Tuần 2", value: 0 },
+    { label: "Tuần 3", value: 0 },
+    { label: "Tuần 4", value: 0 }
 ];
 
-const monthlyRevenue = [
-    { label: "T7", value: 32500000 },
-    { label: "T8", value: 38900000 },
-    { label: "T9", value: 41200000 },
-    { label: "T10", value: 44500000 },
-    { label: "T11", value: 48500000 }
-];
-
-const revenueRecords = [
-    { date: "2026-11-02", orders: 4, revenue: 1800000 },
-    { date: "2026-11-05", orders: 6, revenue: 2600000 },
-    { date: "2026-11-09", orders: 5, revenue: 2200000 },
-    { date: "2026-11-13", orders: 7, revenue: 3100000 },
-    { date: "2026-11-18", orders: 8, revenue: 3600000 },
-    { date: "2026-11-22", orders: 6, revenue: 2700000 },
-    { date: "2026-11-27", orders: 9, revenue: 4200000 }
-];
+let monthlyRevenue = [];
+let revenueRecords = [];
+let currentRevenueMode = "week";
 
 function formatMoney(value) {
-    return new Intl.NumberFormat("vi-VN").format(value) + " đ";
+    return new Intl.NumberFormat("vi-VN").format(Math.round(Number(value) || 0)) + " đ";
+}
+
+function formatShortRevenue(value) {
+    const v = Number(value) || 0;
+    if (v >= 1000000) {
+        return (v / 1000000).toFixed(1).replace(".", ",") + " triệu";
+    }
+    return formatMoney(v);
 }
 
 function renderStatusChart() {
     const chart = document.getElementById("statusChart");
+    if (!chart) return;
     chart.innerHTML = "";
-    const maxCount = Math.max(...orderStatusData.map(item => item.count));
+    const maxCount = Math.max(1, ...orderStatusData.map(item => item.count));
 
     orderStatusData.forEach(function (item) {
         const row = document.createElement("div");
@@ -303,7 +305,7 @@ function renderStatusChart() {
         row.innerHTML = `
             <span class="status-name">${item.name}</span>
             <div class="status-track">
-                <div class="status-fill ${item.className}" style="width:${item.count / maxCount * 100}%"></div>
+                <div class="status-fill ${item.className}" style="width:${(item.count / maxCount) * 100}%"></div>
             </div>
             <span class="status-count">${item.count}</span>
         `;
@@ -312,26 +314,27 @@ function renderStatusChart() {
 }
 
 function renderRevenueChart(mode) {
+    currentRevenueMode = mode === "month" ? "month" : "week";
     const chart = document.getElementById("revenueChart");
     const total = document.getElementById("revenueTotal");
+    if (!chart || !total) return;
     chart.innerHTML = "";
 
-    let data = weeklyRevenue;
-    if (mode === "month") {
-        data = monthlyRevenue;
-    }
-
-    let maxValue = Math.max(...data.map(item => item.value));
+    const data = currentRevenueMode === "month" ? monthlyRevenue : weeklyRevenue;
+    const maxValue = Math.max(1, ...data.map(item => item.value));
     let sum = 0;
 
     data.forEach(function (item) {
         sum += item.value;
         const column = document.createElement("div");
         column.className = "revenue-column";
-        const height = item.value / maxValue * 125;
+        const height = item.value > 0 ? Math.max(6, (item.value / maxValue) * 125) : 4;
+        const labelVal = item.value >= 1000000
+            ? (item.value / 1000000).toFixed(1) + "tr"
+            : (item.value > 0 ? Math.round(item.value / 1000) + "k" : "0");
 
         column.innerHTML = `
-            <span class="revenue-value">${(item.value / 1000000).toFixed(1)}tr</span>
+            <span class="revenue-value">${labelVal}</span>
             <div class="revenue-bar" style="height:${height}px"></div>
             <span class="revenue-label">${item.label}</span>
         `;
@@ -341,13 +344,175 @@ function renderRevenueChart(mode) {
     total.textContent = formatMoney(sum);
 }
 
-document.getElementById("totalOrders").textContent = orderStatusData.reduce((sum, item) => sum + item.count, 0);
-document.getElementById("pendingOrders").textContent = orderStatusData[0].count;
-document.getElementById("activeOrders").textContent = orderStatusData[2].count;
-document.getElementById("monthlyRevenue").textContent = "48,5 triệu";
+function renderOccupancy(vehicles, orders) {
+    const activeFleet = (vehicles || []).filter(v => v.status !== "Đã xóa");
+    const total = activeFleet.length;
+    const rentingVehicleIds = new Set(
+        (orders || [])
+            .filter(o => String(o.order_status || o.status || "").trim() === "Đang thuê")
+            .map(o => Number(o.vehicle_id))
+    );
+    const renting = activeFleet.filter(v => v.status === "Đang thuê" || rentingVehicleIds.has(Number(v.vehicle_id))).length;
+    const maintenance = activeFleet.filter(v => v.status === "Bảo trì").length;
+    const available = Math.max(0, total - renting - maintenance);
+    const pct = total > 0 ? Math.round((renting / total) * 100) : 0;
+
+    const valEl = document.getElementById("occupancyValue");
+    if (valEl) valEl.textContent = pct + "%";
+
+    const circleEl = document.getElementById("occupancyCircle");
+    if (circleEl) {
+        circleEl.style.background = `conic-gradient(#079b70 ${pct * 3.6}deg, #e5efe9 0deg)`;
+    }
+
+    const infoStrong = document.querySelectorAll(".occupancy-info strong");
+    if (infoStrong.length >= 3) {
+        infoStrong[0].textContent = renting + " xe";
+        infoStrong[1].textContent = available + " xe";
+        infoStrong[2].textContent = maintenance + " xe";
+    }
+}
+
+function processOrdersForDashboard(orders) {
+    const now = new Date();
+    const curYear = now.getFullYear();
+    const curMonth = now.getMonth();
+
+    const dateLabelEl = document.querySelector(".date-label");
+    if (dateLabelEl) dateLabelEl.textContent = "Tháng " + (curMonth + 1) + ", " + curYear;
+
+    const demoEl = document.querySelector(".demo-label");
+    if (demoEl) demoEl.textContent = "Dữ liệu từ hệ thống";
+
+    let cPending = 0, cConfirmed = 0, cRenting = 0, cDone = 0, cCancelled = 0;
+    let monthRev = 0;
+    let activeDepositSum = 0;
+    const weekBuckets = [0, 0, 0, 0];
+
+    const monthLabels = [];
+    const monthMap = {};
+    for (let i = 4; i >= 0; i--) {
+        const d = new Date(curYear, curMonth - i, 1);
+        const key = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+        const lbl = "T" + (d.getMonth() + 1);
+        monthLabels.push({ key, label: lbl });
+        monthMap[key] = 0;
+    }
+
+    const dailyMap = {};
+
+    (orders || []).forEach(function (o) {
+        const st = String(o.order_status || o.status || "").trim();
+        const isCancelled = st === "Đã hủy" || st === "Cửa hàng từ chối" || st === "Từ chối" || st === "Cancelled" || st === "Rejected";
+        const isCompleted = st === "Hoàn thành" || st === "Hoàn tất" || st === "Completed";
+        if (isCancelled) {
+            cCancelled++;
+        } else if (isCompleted) {
+            cDone++;
+        } else if (st === "Đang thuê") {
+            cRenting++;
+            activeDepositSum += Number(o.deposit_amount || 0);
+        } else if (st === "Đã xác nhận" || st === "Đã duyệt") {
+            cConfirmed++;
+        } else {
+            cPending++;
+        }
+
+        // Chỉ ghi nhận doanh thu từ các đơn đã hoàn thành (khớp với BR-09 / Doanh thu & Đối soát)
+        if (!isCompleted) return;
+
+        const dt = new Date(o.end_time || o.created_at || o.start_time || Date.now());
+        if (isNaN(dt.getTime())) return;
+        const amount = Number(o.total_amount || o.rental_amount || 0);
+
+        if (dt.getFullYear() === curYear && dt.getMonth() === curMonth) {
+            monthRev += amount;
+            const wIdx = Math.min(3, Math.floor((dt.getDate() - 1) / 7));
+            weekBuckets[wIdx] += amount;
+        }
+
+        const mKey = dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0");
+        if (Object.prototype.hasOwnProperty.call(monthMap, mKey)) {
+            monthMap[mKey] += amount;
+        }
+
+        const dateKey = dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
+        if (!dailyMap[dateKey]) dailyMap[dateKey] = { date: dateKey, orders: 0, revenue: 0 };
+        dailyMap[dateKey].orders += 1;
+        dailyMap[dateKey].revenue += amount;
+    });
+
+    orderStatusData = [
+        { name: "Chờ xác nhận", count: cPending, className: "pending" },
+        { name: "Đã xác nhận", count: cConfirmed, className: "confirmed" },
+        { name: "Đang thuê", count: cRenting, className: "renting" },
+        { name: "Hoàn tất", count: cDone, className: "done" },
+        { name: "Đã hủy", count: cCancelled, className: "cancelled" }
+    ];
+
+    weeklyRevenue = weekBuckets.map((val, idx) => ({ label: "Tuần " + (idx + 1), value: val }));
+    monthlyRevenue = monthLabels.map(m => ({ label: m.label, value: monthMap[m.key] || 0 }));
+    revenueRecords = Object.values(dailyMap).sort((a, b) => a.date.localeCompare(b.date));
+
+    const totalOrdersEl = document.getElementById("totalOrders");
+    const pendingEl = document.getElementById("pendingOrders");
+    const activeEl = document.getElementById("activeOrders");
+    const revEl = document.getElementById("monthlyRevenue");
+
+    if (totalOrdersEl) totalOrdersEl.textContent = (orders || []).length;
+    if (pendingEl) pendingEl.textContent = cPending;
+    if (activeEl) activeEl.textContent = cRenting;
+    if (revEl) {
+        revEl.textContent = formatShortRevenue(monthRev);
+        const revSub = revEl.parentElement && revEl.parentElement.querySelector("small");
+        if (revSub && activeDepositSum > 0) {
+            revSub.textContent = "Hoàn tất · Cọc đang thuê: " + formatShortRevenue(activeDepositSum);
+        }
+    }
+
+    renderStatusChart();
+    renderRevenueChart(currentRevenueMode);
+}
+
+async function loadStoreDashboardFromDb() {
+    const token = getDashAccessToken();
+    if (!token) return;
+    const headers = { "Authorization": "Bearer " + token };
+
+    try {
+        const [storeRes, ordersRes, vehiclesRes] = await Promise.all([
+            fetch(DASH_API_BASE + "/stores/my-store", { headers, cache: "no-store" }).catch(() => null),
+            fetch(DASH_API_BASE + "/stores/orders", { headers, cache: "no-store" }).catch(() => null),
+            fetch(DASH_API_BASE + "/vehicles/my-store", { headers, cache: "no-store" }).catch(() => null)
+        ]);
+
+        if (storeRes && storeRes.ok) {
+            const sJson = await storeRes.json().catch(() => null);
+            const store = (sJson && sJson.data) ? sJson.data : sJson;
+            if (store && store.store_name) {
+                const subEl = document.querySelector(".subheading");
+                if (subEl) subEl.textContent = store.store_name + " · Theo dõi đơn thuê, doanh thu và tình trạng khai thác kho xe.";
+            }
+        }
+
+        let loadedOrders = [];
+        if (ordersRes && ordersRes.ok) {
+            const oJson = await ordersRes.json().catch(() => ({}));
+            loadedOrders = (oJson && oJson.data) ? oJson.data : (Array.isArray(oJson) ? oJson : []);
+            processOrdersForDashboard(loadedOrders);
+        }
+
+        if (vehiclesRes && vehiclesRes.ok) {
+            const vJson = await vehiclesRes.json().catch(() => ({}));
+            const vehicles = (vJson && vJson.data) ? vJson.data : (Array.isArray(vJson) ? vJson : []);
+            renderOccupancy(vehicles, loadedOrders);
+        }
+    } catch (e) { /* no-op */ }
+}
 
 renderStatusChart();
 renderRevenueChart("week");
+loadStoreDashboardFromDb();
 
 // Chuyển giữa biểu đồ doanh thu tuần và tháng
 const tabButtons = document.getElementsByClassName("tab-button");

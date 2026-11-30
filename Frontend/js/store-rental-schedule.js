@@ -182,8 +182,11 @@ function vrpSaveOrders() {
   try { sessionStorage.setItem("vrpOrders", JSON.stringify(window.VRP_ORDERS)); } catch (err) {}
 }
 
-/* Chuyển "13–15/11" thành {start,end} dạng YYYY-MM-DD */
+/* Chuyển "13–15/11" hoặc dateStart/dateEnd thành {start,end} dạng YYYY-MM-DD */
 function vrpOrderRange(order) {
+  if (order && order.dateStart && order.dateEnd) {
+    return { start: String(order.dateStart).slice(0, 10), end: String(order.dateEnd).slice(0, 10) };
+  }
   var m = /(\d{1,2})\s*[–-]\s*(\d{1,2})\/(\d{1,2})/.exec(order.range || "");
   if (!m) return null;
   var month = Number(m[3]);
@@ -429,7 +432,8 @@ window.__vrpGo = function (href) { location.href = href; };
                 var hour = parseInt(String(o.hour || "").slice(0, 2), 10);
                 if (isNaN(hour)) hour = 9 + (i % 6) * 2;
                 var start = Math.max(OPEN, Math.min(CLOSE - 2, hour));
-                var end = Math.min(CLOSE, start + 3);
+                var endH = parseInt(String(o.endHour || "").slice(0, 2), 10);
+                var end = (!isNaN(endH) && endH > start) ? Math.min(CLOSE, endH) : Math.min(CLOSE, start + 3);
 
                 var state = isPrebooked ? "prebooked" : (isRenting ? "confirmed" : "pending");
 
@@ -595,17 +599,49 @@ window.__vrpGo = function (href) { location.href = href; };
         function renderPrebookedSection() {
             var container = document.getElementById("pvsCardsGrid");
             if (!container) return;
-            var prebookedList = (window.VRP_FLEET || []).filter(function (v) {
+            var fleetList = window.VRP_FLEET || [];
+            var prebookedOrders = (window.VRP_ORDERS || []).filter(function (o) {
+                return Boolean(o.isPrebooked);
+            });
+
+            // Fallback sang VRP_FLEET nếu không có VRP_ORDERS riêng lẻ
+            var cardItems = prebookedOrders.length ? prebookedOrders.map(function (o) {
+                var veh = fleetList.find(function (v) {
+                    return (o.vehicle_id && Number(v.vehicle_id) === Number(o.vehicle_id)) ||
+                        v.name === o.vehicle || v.shortName === o.vehicle;
+                }) || {};
+                return {
+                    name: veh.name || o.vehicle || "Xe đặt trước",
+                    shortName: veh.shortName || o.vehicle || "",
+                    plate: o.plate || veh.plate || "",
+                    type: veh.type || "Xe máy",
+                    price: veh.price || "",
+                    image: veh.image || "https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=400&q=80",
+                    orderId: o.id,
+                    customer: o.customer || "Khách hàng",
+                    phone: o.phone || "",
+                    range: o.range || "",
+                    dateStart: o.dateStart || "",
+                    hour: o.hour || "",
+                    deposit: o.deposit || "Đã cọc",
+                    note: o.note || ""
+                };
+            }) : fleetList.filter(function (v) {
                 return v.status === "prebooked";
             });
 
             var badgeCount = document.getElementById("pvsBadgeCount");
-            if (badgeCount) badgeCount.textContent = prebookedList.length + " xe";
+            if (badgeCount) badgeCount.textContent = cardItems.length + " đơn";
             var kpiCount = document.getElementById("kpiPrebookedCount");
-            if (kpiCount) kpiCount.textContent = prebookedList.length;
+            if (kpiCount) kpiCount.textContent = cardItems.length;
+
+            if (!cardItems.length) {
+                container.innerHTML = '<div style="grid-column:1/-1;padding:18px;color:#6b7280;font-size:13.5px;text-align:center;background:#f8faf9;border-radius:12px">Hiện chưa có lịch đặt trước sắp tới.</div>';
+                return;
+            }
 
             var html = "";
-            prebookedList.forEach(function (v) {
+            cardItems.forEach(function (v) {
                 var isViewing = (vehicleFilter === v.shortName || vehicleFilter === v.name);
                 html += '<div class="pvs-card' + (isViewing ? ' is-active-view' : '') + '" data-vehicle="' + esc(v.shortName) + '" data-date="' + (v.dateStart || '') + '">' +
                     '<span class="pvs-badge-prebook">⭐ Đang đặt trước</span>' +
@@ -614,13 +650,13 @@ window.__vrpGo = function (href) { location.href = href; };
                         '<div class="pvs-top-info">' +
                             '<h4 class="pvs-vehicle-name" title="' + esc(v.name) + '">' + esc(v.name) + '</h4>' +
                             '<span class="pvs-plate-tag">' + esc(v.plate) + '</span>' +
-                            '<small style="display:block;color:#6b7280;margin-top:3px">' + esc(v.type) + ' · ' + esc(v.price) + '</small>' +
+                            '<small style="display:block;color:#6b7280;margin-top:3px">' + esc(v.type) + (v.price ? ' · ' + esc(v.price) : '') + '</small>' +
                         '</div>' +
                     '</div>' +
                     '<div class="pvs-card-body">' +
                         '<div class="pvs-detail-item">' +
                             '<span class="pvs-icon">👤</span>' +
-                            '<div>Khách: <strong>' + esc(v.customer) + '</strong> (<a href="tel:' + esc((v.phone || "").replace(/\s+/g,'')) + '" style="color:#079b70;font-weight:600">' + esc(v.phone) + '</a>)</div>' +
+                            '<div>Khách: <strong>' + esc(v.customer) + '</strong>' + (v.phone ? ' (<a href="tel:' + esc((v.phone || "").replace(/\s+/g,'')) + '" style="color:#079b70;font-weight:600">' + esc(v.phone) + '</a>)' : '') + '</div>' +
                         '</div>' +
                         '<div class="pvs-detail-item">' +
                             '<span class="pvs-icon">📆</span>' +
@@ -653,12 +689,13 @@ window.__vrpGo = function (href) { location.href = href; };
                 // Find order
                 (window.VRP_ORDERS || []).forEach(function (o) {
                     if (o.id === orderIdOrVehicle || (o.vehicle && o.vehicle.toLowerCase().indexOf(orderIdOrVehicle.toLowerCase()) !== -1)) {
-                        order = o;
+                        if (!order || o.id === orderIdOrVehicle) order = o;
                     }
                 });
                 // Find vehicle
                 (window.VRP_FLEET || []).forEach(function (v) {
-                    if (v.orderId === orderIdOrVehicle || v.shortName === orderIdOrVehicle || v.name === orderIdOrVehicle) {
+                    if (v.orderId === orderIdOrVehicle || v.shortName === orderIdOrVehicle || v.name === orderIdOrVehicle ||
+                        (order && order.vehicle_id && Number(v.vehicle_id) === Number(order.vehicle_id))) {
                         vehicleObj = v;
                         if (!order && v.orderId) {
                             (window.VRP_ORDERS || []).forEach(function (o) {
@@ -921,7 +958,174 @@ window.__vrpGo = function (href) { location.href = href; };
             });
         }
 
-        render();
+        async function loadScheduleFromDb() {
+            var tokenMatch = document.cookie.match(/(?:^|;\s*)access_token=([^;]+)/);
+            var accessToken = tokenMatch ? decodeURIComponent(tokenMatch[1]) : "";
+            if (!accessToken) {
+                try {
+                    accessToken = localStorage.getItem("access_token") || localStorage.getItem("vrp_access_token") || sessionStorage.getItem("access_token") || "";
+                } catch (e) { /* no-op */ }
+            }
+            if (!accessToken) {
+                render();
+                return;
+            }
+            window.VRP_ORDERS = [];
+            window.VRP_FLEET = [];
+            var apiBase = (window.VRP_API_BASE || "http://127.0.0.1:8000").replace(/\/+$/, "");
+            var headers = { "Authorization": "Bearer " + accessToken };
+
+            try {
+                var responses = await Promise.all([
+                    fetch(apiBase + "/vehicles/my-store", { headers: headers, cache: "no-store" }).catch(function () { return null; }),
+                    fetch(apiBase + "/stores/orders", { headers: headers, cache: "no-store" }).catch(function () { return null; })
+                ]);
+                var vehRes = responses[0];
+                var ordRes = responses[1];
+
+                var dbVehicles = [];
+                if (vehRes && vehRes.ok) {
+                    var vJson = await vehRes.json().catch(function () { return []; });
+                    dbVehicles = (vJson && vJson.data) ? vJson.data : (Array.isArray(vJson) ? vJson : []);
+                }
+
+                var dbOrders = [];
+                if (ordRes && ordRes.ok) {
+                    var oJson = await ordRes.json().catch(function () { return []; });
+                    dbOrders = (oJson && oJson.data) ? oJson.data : (Array.isArray(oJson) ? oJson : []);
+                }
+
+                if (dbVehicles.length || dbOrders.length) {
+                    var nowMs = Date.now();
+                    var inactive = {
+                        "Đã hủy": 1, "Cửa hàng từ chối": 1, "Từ chối": 1, "Cancelled": 1, "Rejected": 1,
+                        "Hoàn thành": 1, "Hoàn tất": 1, "Completed": 1,
+                        "Chờ vận hành viên xử lý": 1, "Chờ thanh toán": 1
+                    };
+                    var sortedOrders = dbOrders.slice().sort(function (a, b) {
+                        return (Number(b.order_id) || 0) - (Number(a.order_id) || 0);
+                    });
+                    var mappedOrders = sortedOrders.map(function (o) {
+                        var sDt = new Date(o.start_time || o.created_at || nowMs);
+                        var eDt = new Date(o.end_time || o.start_time || nowMs);
+                        var sDay = pad(sDt.getDate());
+                        var eDay = pad(eDt.getDate());
+                        var mStr = pad(sDt.getMonth() + 1);
+                        var rangeStr = sDay + "–" + eDay + "/" + mStr + "/" + sDt.getFullYear();
+                        var hourStr = pad(sDt.getHours()) + ":" + pad(sDt.getMinutes());
+                        var endHourStr = pad(eDt.getHours()) + ":" + pad(eDt.getMinutes());
+                        var st = String(o.order_status || o.status || "");
+                        var vName = o.vehicle_name || [o.brand, o.model].filter(Boolean).join(" ").trim() || ("Xe #" + o.vehicle_id);
+                        var prebookedStatuses = {
+                            "Chờ cửa hàng xác nhận": 1,
+                            "Chờ xác nhận": 1,
+                            "Đã xác nhận": 1,
+                            "Đã đặt cọc": 1,
+                            "Đặt trước": 1
+                        };
+                        var isFutureRenting = (st === "Đang thuê" && sDt.getTime() > nowMs);
+                        var isPre = Boolean(prebookedStatuses[st]) || isFutureRenting;
+                        return {
+                            id: o.order_code || ("ORD-" + String(o.order_id).padStart(4, "0")),
+                            order_id: o.order_id,
+                            vehicle_id: o.vehicle_id,
+                            customer: o.renter_name || o.customer_name || ("Khách #" + (o.renter_id || "")),
+                            phone: o.renter_phone || "",
+                            vehicle: vName,
+                            plate: o.license_plate || "",
+                            range: rangeStr,
+                            dateStart: sDt.getFullYear() + "-" + mStr + "-" + sDay,
+                            dateEnd: eDt.getFullYear() + "-" + pad(eDt.getMonth() + 1) + "-" + eDay,
+                            status: st === "Hoàn thành" ? "Hoàn tất" : st,
+                            hour: hourStr,
+                            endHour: endHourStr,
+                            note: o.note || o.delivery_method || "",
+                            isPrebooked: isPre,
+                            deposit: o.deposit_amount != null ? ("Đã cọc " + Number(o.deposit_amount).toLocaleString("vi-VN") + "đ") : "",
+                            total: o.total_amount != null ? (Number(o.total_amount).toLocaleString("vi-VN") + "đ") : ""
+                        };
+                    });
+
+                    window.VRP_ORDERS = mappedOrders;
+
+                    var activeVehicles = dbVehicles.filter(function (v) { return v.status !== "Đã xóa"; });
+                    var mappedFleet = activeVehicles.map(function (v) {
+                        var fullName = [v.brand, v.model].filter(Boolean).join(" ").trim() || ("Xe #" + v.vehicle_id);
+                        var imgUrl = (v.images && v.images[0] && (v.images[0].img_url || v.images[0])) || v.image_url || "https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=400&q=80";
+                        var activeOrd = mappedOrders.find(function (o) { return Number(o.vehicle_id) === Number(v.vehicle_id) && !inactive[o.status]; });
+                        var fStatus = "available";
+                        if (activeOrd && activeOrd.isPrebooked) fStatus = "prebooked";
+                        else if (v.status === "Đang thuê" || (activeOrd && activeOrd.status === "Đang thuê")) fStatus = "renting";
+                        return {
+                            id: String(v.vehicle_id),
+                            vehicle_id: v.vehicle_id,
+                            name: fullName,
+                            shortName: v.model || fullName,
+                            plate: v.license_plate || "",
+                            type: v.type || "",
+                            price: v.price_per_day != null ? (Number(v.price_per_day).toLocaleString("vi-VN") + "đ/giờ") : "",
+                            image: imgUrl,
+                            status: fStatus,
+                            orderId: activeOrd ? activeOrd.id : "",
+                            customer: activeOrd ? activeOrd.customer : "",
+                            phone: activeOrd ? activeOrd.phone : "",
+                            range: activeOrd ? activeOrd.range : "",
+                            dateStart: activeOrd ? activeOrd.dateStart : "",
+                            hour: activeOrd ? activeOrd.hour : "",
+                            deposit: activeOrd ? activeOrd.deposit : "",
+                            total: activeOrd ? activeOrd.total : "",
+                            note: activeOrd ? activeOrd.note : ""
+                        };
+                    });
+                    window.VRP_FLEET = mappedFleet;
+
+                    var preOrderCount = mappedOrders.filter(function (o) { return o.isPrebooked; }).length;
+                    var preVehCount = mappedFleet.filter(function (f) { return f.status === "prebooked"; }).length;
+                    var rentCount = mappedFleet.filter(function (f) { return f.status === "renting"; }).length;
+                    var availCount = mappedFleet.filter(function (f) { return f.status === "available"; }).length;
+                    var totalCount = mappedFleet.length;
+                    var displayPreCount = preOrderCount || preVehCount;
+
+                    var kpiTotal = document.querySelector("#kpiTotal .kpi-value");
+                    var kpiRent = document.querySelector("#kpiRenting .kpi-value");
+                    var kpiAvail = document.querySelector("#kpiAvailable .kpi-value");
+                    var kpiPre = document.getElementById("kpiPrebookedCount");
+                    if (kpiTotal) kpiTotal.textContent = totalCount;
+                    if (kpiPre) kpiPre.textContent = displayPreCount;
+                    if (kpiRent) kpiRent.textContent = rentCount;
+                    if (kpiAvail) kpiAvail.textContent = availCount;
+
+                    var btnPre = document.getElementById("btnFilterPrebookedOnly");
+                    var btnAll = document.getElementById("btnFilterAllVehicles");
+                    if (btnPre) btnPre.textContent = "⭐ Chỉ xe đặt trước (" + displayPreCount + ")";
+                    if (btnAll) btnAll.textContent = "Tất cả xe (" + totalCount + ")";
+
+                    var pills = document.querySelectorAll(".cvf-pill");
+                    if (pills[0]) pills[0].textContent = "⭐ Xe đang đặt trước (" + displayPreCount + ")";
+                    if (pills[1]) pills[1].textContent = "Tất cả xe (" + totalCount + ")";
+                    if (pills[2]) pills[2].textContent = "🟢 Đang cho thuê (" + rentCount + ")";
+
+                    var sel = document.getElementById("calVehicleSelect");
+                    if (sel) {
+                        var opts = '<option value="prebooked">⭐ Tất cả xe đang được đặt trước (' + displayPreCount + ' đơn)</option>' +
+                            '<option value="all">🚗 Toàn bộ đội xe trong kho (' + totalCount + ' xe)</option>';
+                        mappedFleet.forEach(function (v) {
+                            opts += '<option value="' + esc(v.shortName) + '">' + esc(v.name) + (v.plate ? " (" + esc(v.plate) + ")" : "") + '</option>';
+                        });
+                        sel.innerHTML = opts;
+                    }
+                    if (!params.get("xe")) {
+                        vehicleFilter = displayPreCount > 0 ? "prebooked" : "all";
+                    }
+                    var newestActive = mappedOrders.find(function (o) { return o.isPrebooked || o.status === "Đang thuê"; });
+                    anchor = (newestActive && newestActive.dateStart) ? parseKey(newestActive.dateStart) : new Date();
+                }
+            } catch (e) { /* no-op */ }
+
+            render();
+        }
+
+        loadScheduleFromDb();
     })();
 
 

@@ -962,7 +962,7 @@ window.showToast = function (msg) {
     if (status === STATUS_CONFIRMED) return "confirmed";
     if (status === "Đang thuê") return "renting";
     if (status === "Hoàn tất" || status === "Hoàn thành") return "done";
-    if (status === STATUS_REJECTED || status === "Từ chối") return "rejected";
+    if (status === STATUS_REJECTED || status === "Từ chối" || status === "Đã hủy" || status === "Cancelled" || status === "Rejected") return "rejected";
     return "all";
   }
 
@@ -1025,7 +1025,7 @@ window.showToast = function (msg) {
       confirmed: "Đã xác nhận",
       renting: "Đang thuê",
       done: "Hoàn tất",
-      rejected: "Từ chối"
+      rejected: "Từ chối / Hủy"
     };
     tabsWrap.querySelectorAll(".tab[data-tab]").forEach(function (btn) {
       var key = btn.getAttribute("data-tab");
@@ -1104,6 +1104,14 @@ window.showToast = function (msg) {
 
   function getOwnerHeaders() {
     var headers = { "Content-Type": "application/json" };
+    var tokenMatch = document.cookie.match(/(?:^|;\s*)access_token=([^;]+)/);
+    var token = tokenMatch ? decodeURIComponent(tokenMatch[1]) : "";
+    if (!token) {
+      try { token = localStorage.getItem("access_token") || sessionStorage.getItem("access_token") || ""; } catch (e) {}
+    }
+    if (token) {
+      headers["Authorization"] = "Bearer " + token;
+    }
     if (window.VRPAuth && window.VRPAuth.userId) {
       headers["X-User-Id"] = String(window.VRPAuth.userId);
     }
@@ -1325,13 +1333,17 @@ window.showToast = function (msg) {
   }, 1000);
 
   async function initOrders() {
-    ordersState = normalizeDemoOrders();
-    renderTable();
+    var hasToken = /(?:^|;\s*)access_token=/.test(document.cookie);
+    if (!hasToken) {
+      ordersState = normalizeDemoOrders();
+      renderTable();
+    }
     var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-    var timer = controller ? setTimeout(function () { controller.abort(); }, 2000) : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 15000) : null;
     try {
       var res = await fetch(API_BASE + "/stores/orders", {
         headers: getOwnerHeaders(),
+        cache: "no-store",
         signal: controller ? controller.signal : undefined
       });
       if (!res.ok) return;
