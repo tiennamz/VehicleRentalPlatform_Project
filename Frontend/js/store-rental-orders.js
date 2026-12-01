@@ -875,7 +875,7 @@ window.showToast = function (msg) {
 
 /* ---- TF14679: Xác nhận / Từ chối đơn trong 15 phút & tự động chuyển VHV xử lý ---- */
 (function () {
-  var API_BASE = "http://127.0.0.1:8000";
+  var API_BASE = (window.VRP_API_BASE || window.API_BASE_URL || "https://vehiclerental-api.onrender.com").replace(/\/+$/, "");
   var PENDING_STATUSES = ["Chờ XN", "Chờ cửa hàng xác nhận", "Chờ thanh toán", "Đã đặt cọc"];
   var STATUS_CONFIRMED = "Đã xác nhận";
   var STATUS_RENTING = "Đang thuê";

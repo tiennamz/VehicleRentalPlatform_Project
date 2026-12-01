@@ -640,7 +640,7 @@ window.showToast = function (msg) {
 
 /* ---- TF14841: Danh sách đơn, lịch sử & hủy đơn hoàn cọc theo BR-04 ---- */
 (function () {
-  var API_BASE = "http://127.0.0.1:8000";
+  var API_BASE = (window.VRP_API_BASE || window.API_BASE_URL || "https://vehiclerental-api.onrender.com").replace(/\/+$/, "");
   var HISTORY_STATUSES = ["Hoàn tất", "Hoàn thành", "Completed", "Đã hủy", "Cancelled", "Cửa hàng từ chối", "Từ chối"];
   var NON_CANCELLABLE = ["Đang thuê"].concat(HISTORY_STATUSES);
   var HANDOVER_STORE_KEY = "vrpDualHandover";

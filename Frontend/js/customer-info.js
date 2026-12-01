@@ -520,8 +520,8 @@ async function handleAvatarChange(event) {
             const formData = new FormData();
             formData.append('avatar', file);
             const url = token
-                ? 'http://127.0.0.1:8000/users/me/avatar'
-                : `http://127.0.0.1:8000/users/${auth.userId}/avatar`;
+                ? `${window.VRP_API_BASE || window.API_BASE_URL || 'https://vehiclerental-api.onrender.com'}/users/me/avatar`
+                : `${window.VRP_API_BASE || window.API_BASE_URL || 'https://vehiclerental-api.onrender.com'}/users/${auth.userId}/avatar`;
             const res = await fetch(url, {
                 method: 'POST',
                 headers: getAuthHeaders(),
@@ -731,8 +731,8 @@ async function initProfileForm() {
     if (token || auth.userId) {
         try {
             const url = token
-                ? 'http://127.0.0.1:8000/users/me/profile'
-                : `http://127.0.0.1:8000/users/${auth.userId}/profile`;
+                ? `${window.VRP_API_BASE || window.API_BASE_URL || 'https://vehiclerental-api.onrender.com'}/users/me/profile`
+                : `${window.VRP_API_BASE || window.API_BASE_URL || 'https://vehiclerental-api.onrender.com'}/users/${auth.userId}/profile`;
             const res = await fetch(url, { headers: getAuthHeaders(), cache: 'no-store' });
             if (res.ok) {
                 const json = await res.json();
@@ -773,8 +773,8 @@ async function uploadDocFileToCloudinary(key, file) {
         const idForm = new FormData();
         idForm.append(key === 'cccdFront' ? 'front_image' : 'back_image', file);
         const idUrl = token
-            ? 'http://127.0.0.1:8000/users/me/documents/id-card'
-            : `http://127.0.0.1:8000/users/${auth.userId}/documents/id-card`;
+            ? `${window.VRP_API_BASE || window.API_BASE_URL || 'https://vehiclerental-api.onrender.com'}/users/me/documents/id-card`
+            : `${window.VRP_API_BASE || window.API_BASE_URL || 'https://vehiclerental-api.onrender.com'}/users/${auth.userId}/documents/id-card`;
         const idRes = await fetch(idUrl, {
             method: 'POST',
             headers: getAuthHeaders(),
@@ -816,8 +816,8 @@ async function uploadDocFileToCloudinary(key, file) {
         licForm.append('front_image', file);
 
         const licUrl = token
-            ? 'http://127.0.0.1:8000/users/me/documents/driver-license'
-            : `http://127.0.0.1:8000/users/${auth.userId}/documents/driver-license`;
+            ? `${window.VRP_API_BASE || window.API_BASE_URL || 'https://vehiclerental-api.onrender.com'}/users/me/documents/driver-license`
+            : `${window.VRP_API_BASE || window.API_BASE_URL || 'https://vehiclerental-api.onrender.com'}/users/${auth.userId}/documents/driver-license`;
         const licRes = await fetch(licUrl, {
             method: 'POST',
             headers: getAuthHeaders(),
@@ -940,8 +940,8 @@ async function saveProfile(event) {
                 if (pendingFront) idForm.append('front_image', pendingFront);
                 if (pendingBack) idForm.append('back_image', pendingBack);
                 const idUrl = token
-                    ? 'http://127.0.0.1:8000/users/me/documents/id-card'
-                    : `http://127.0.0.1:8000/users/${auth.userId}/documents/id-card`;
+                    ? `${window.VRP_API_BASE || window.API_BASE_URL || 'https://vehiclerental-api.onrender.com'}/users/me/documents/id-card`
+                    : `${window.VRP_API_BASE || window.API_BASE_URL || 'https://vehiclerental-api.onrender.com'}/users/${auth.userId}/documents/id-card`;
                 const idRes = await fetch(idUrl, {
                     method: 'POST',
                     headers: getAuthHeaders(),
@@ -971,8 +971,8 @@ async function saveProfile(event) {
                 licForm.append('license_class', licenseClass);
                 licForm.append('front_image', pendingLic);
                 const licUploadUrl = token
-                    ? 'http://127.0.0.1:8000/users/me/documents/driver-license'
-                    : `http://127.0.0.1:8000/users/${auth.userId}/documents/driver-license`;
+                    ? `${window.VRP_API_BASE || window.API_BASE_URL || 'https://vehiclerental-api.onrender.com'}/users/me/documents/driver-license`
+                    : `${window.VRP_API_BASE || window.API_BASE_URL || 'https://vehiclerental-api.onrender.com'}/users/${auth.userId}/documents/driver-license`;
                 const licRes = await fetch(licUploadUrl, {
                     method: 'POST',
                     headers: getAuthHeaders(),
@@ -991,8 +991,8 @@ async function saveProfile(event) {
 
             // 4. Cập nhật toàn bộ thông tin cá nhân + số GPLX vào cơ sở dữ liệu
             const profUrl = token
-                ? 'http://127.0.0.1:8000/users/me/profile'
-                : `http://127.0.0.1:8000/users/${auth.userId}/profile`;
+                ? `${window.VRP_API_BASE || window.API_BASE_URL || 'https://vehiclerental-api.onrender.com'}/users/me/profile`
+                : `${window.VRP_API_BASE || window.API_BASE_URL || 'https://vehiclerental-api.onrender.com'}/users/${auth.userId}/profile`;
             const profRes = await fetch(profUrl, {
                 method: 'PUT',
                 headers: getAuthHeaders({ 'Content-Type': 'application/json' }),

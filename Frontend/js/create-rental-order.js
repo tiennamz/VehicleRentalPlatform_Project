@@ -545,7 +545,7 @@ window.showToast = function (msg) {
 })();
 
 (function () {
-  var API_BASE = (window.VRPVehicleAPI && window.VRPVehicleAPI.API_BASE) || "http://127.0.0.1:8000";
+  var API_BASE = ((window.VRPVehicleAPI && window.VRPVehicleAPI.API_BASE) || window.VRP_API_BASE || window.API_BASE_URL || "https://vehiclerental-api.onrender.com").replace(/\/+$/, "");
   var DEFAULT_IMG = "https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=700&q=85";
   var DEFAULT_DELIVERY = { baseFee: 30000, feePerKm: 10000, maxRadiusKm: 15 };
 

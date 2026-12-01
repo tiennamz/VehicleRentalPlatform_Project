@@ -875,7 +875,7 @@ window.showToast = function (msg) {
 
 /* ---- TF149EA: Tính hoa hồng 12% BR-09 (không tính phí giao nhận) & Đối soát theo tuần ---- */
 (function () {
-  var API_BASE = "http://127.0.0.1:8000";
+  var API_BASE = (window.VRP_API_BASE || window.API_BASE_URL || "https://vehiclerental-api.onrender.com").replace(/\/+$/, "");
   var listEl = document.getElementById("weeklyReconciliationList");
   var genBtn = document.getElementById("btnGenerateWeeklyRec");
   if (!listEl) return;

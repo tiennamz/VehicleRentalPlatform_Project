@@ -76,7 +76,8 @@ let firebasePromise = null;
 async function getAuthInstance() {
     if (authInstance) return authInstance;
     if (!firebasePromise) {
-        firebasePromise = fetch("http://127.0.0.1:8000/firebase")
+        const apiBase = (window.VRP_API_BASE || window.API_BASE_URL || "https://vehiclerental-api.onrender.com").replace(/\/+$/, "");
+        firebasePromise = fetch(apiBase + "/firebase")
             .then(async (res) => {
                 if (!res.ok) throw new Error("Không thể tải cấu hình Firebase từ máy chủ");
                 const firebaseConfig = await res.json();
@@ -252,8 +253,10 @@ document.getElementById("loginForm").addEventListener("submit", async function (
         }
 
         const firebaseIdToken = await user.getIdToken();
-        const response = await fetch("http://127.0.0.1:8000/auth/login", {
+        const apiBase = (window.VRP_API_BASE || window.API_BASE_URL || "https://vehiclerental-api.onrender.com").replace(/\/+$/, "");
+        const response = await fetch(apiBase + "/auth/login", {
             method: "POST",
+            credentials: "include",
             headers: {
                 "Authorization": `Bearer ${firebaseIdToken}`
             }
@@ -357,7 +360,8 @@ document.getElementById("registerForm").addEventListener("submit", async functio
             console.warn("Lỗi gửi email xác thực:", err);
         });
 
-        const saveDbTask = fetch("http://127.0.0.1:8000/auth/register", {
+        const apiBase = (window.VRP_API_BASE || window.API_BASE_URL || "https://vehiclerental-api.onrender.com").replace(/\/+$/, "");
+        const saveDbTask = fetch(apiBase + "/auth/register", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
