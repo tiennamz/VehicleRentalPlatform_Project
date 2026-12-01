@@ -65,6 +65,13 @@ class DriverLicenseSubmitSchema(BaseModel):
         return self
 
 
+def _to_local_naive(dt: datetime) -> datetime:
+    """Chuẩn hóa datetime có hoặc không có múi giờ về naive local time."""
+    if dt.tzinfo is not None:
+        return dt.astimezone().replace(tzinfo=None)
+    return dt
+
+
 class OrderCalculateRequestSchema(BaseModel):
     vehicle_id: int
     price_id: Optional[int] = None
@@ -76,7 +83,11 @@ class OrderCalculateRequestSchema(BaseModel):
 
     @model_validator(mode="after")
     def validate_rental_period(self):
-        if self.end_time <= self.start_time:
+        start_naive = _to_local_naive(self.start_time)
+        end_naive = _to_local_naive(self.end_time)
+        if start_naive <= datetime.now():
+            raise ValueError("Thời gian nhận xe không được nằm trong quá khứ. Vui lòng chọn giờ từ hiện tại trở đi.")
+        if end_naive <= start_naive:
             raise ValueError("Thời gian trả xe phải lớn hơn thời gian nhận xe.")
         return self
 
@@ -104,6 +115,10 @@ class OrderCreateSchema(BaseModel):
 
     @model_validator(mode="after")
     def validate_rental_period(self):
-        if self.end_time <= self.start_time:
+        start_naive = _to_local_naive(self.start_time)
+        end_naive = _to_local_naive(self.end_time)
+        if start_naive <= datetime.now():
+            raise ValueError("Thời gian nhận xe không được nằm trong quá khứ. Vui lòng chọn giờ từ hiện tại trở đi.")
+        if end_naive <= start_naive:
             raise ValueError("Thời gian trả xe phải lớn hơn thời gian nhận xe.")
         return self

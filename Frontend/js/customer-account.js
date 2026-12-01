@@ -1561,6 +1561,96 @@ function closeOrderModal() {
     selectedOrderCard = null;
 }
 
+// --- Popup Xóa tài khoản ---
+function openDeleteAccountModal() {
+    const modal = document.getElementById('deleteAccountModal');
+    const confirmInput = document.getElementById('deleteAccountConfirmInput');
+    const reasonInput = document.getElementById('deleteAccountReason');
+    const errEl = document.getElementById('deleteAccountError');
+    const confirmBtn = document.getElementById('confirmDeleteAccountBtn');
+    if (confirmInput) confirmInput.value = '';
+    if (reasonInput) reasonInput.value = '';
+    if (errEl) { errEl.hidden = true; errEl.textContent = ''; }
+    if (confirmBtn) { confirmBtn.disabled = true; confirmBtn.textContent = 'Xác nhận xóa tài khoản'; }
+    if (modal) modal.style.display = 'flex';
+    if (confirmInput) setTimeout(function () { confirmInput.focus(); }, 50);
+}
+
+function closeDeleteAccountModal() {
+    const modal = document.getElementById('deleteAccountModal');
+    if (modal) modal.style.display = 'none';
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    const confirmInput = document.getElementById('deleteAccountConfirmInput');
+    const confirmBtn = document.getElementById('confirmDeleteAccountBtn');
+    const modal = document.getElementById('deleteAccountModal');
+    if (confirmInput && confirmBtn) {
+        confirmInput.addEventListener('input', function () {
+            confirmBtn.disabled = confirmInput.value.trim().toUpperCase() !== 'XOA';
+        });
+    }
+    if (modal) {
+        modal.addEventListener('click', function (e) {
+            if (e.target === modal) closeDeleteAccountModal();
+        });
+    }
+});
+
+async function confirmDeleteAccount() {
+    const confirmInput = document.getElementById('deleteAccountConfirmInput');
+    const reasonInput = document.getElementById('deleteAccountReason');
+    const errEl = document.getElementById('deleteAccountError');
+    const confirmBtn = document.getElementById('confirmDeleteAccountBtn');
+
+    if (!confirmInput || confirmInput.value.trim().toUpperCase() !== 'XOA') {
+        if (errEl) { errEl.hidden = false; errEl.textContent = 'Vui lòng nhập chính xác chữ XOA để xác nhận.'; }
+        return;
+    }
+
+    const tokenMatch = document.cookie.match(/(?:^|;\s*)access_token=([^;]+)/);
+    let token = tokenMatch ? decodeURIComponent(tokenMatch[1]) : '';
+    if (!token) {
+        try { token = localStorage.getItem('access_token') || sessionStorage.getItem('access_token') || ''; } catch (e) {}
+    }
+
+    if (confirmBtn) { confirmBtn.disabled = true; confirmBtn.textContent = 'Đang xóa...'; }
+    if (errEl) { errEl.hidden = true; errEl.textContent = ''; }
+
+    try {
+        const apiBase = (window.VRP_API_BASE || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+        const reasonVal = reasonInput ? reasonInput.value.trim() : '';
+        const url = apiBase + '/users/me' + (reasonVal ? ('?reason=' + encodeURIComponent(reasonVal)) : '');
+        const res = await fetch(url, {
+            method: 'DELETE',
+            headers: token ? { 'Authorization': 'Bearer ' + token } : {}
+        });
+        const data = await res.json().catch(function () { return {}; });
+        if (!res.ok) {
+            if (errEl) {
+                errEl.hidden = false;
+                errEl.textContent = data.detail || data.error || 'Không thể xóa tài khoản lúc này.';
+            }
+            if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.textContent = 'Xác nhận xóa tài khoản'; }
+            return;
+        }
+
+        ['access_token', 'vrp_logged_in', 'vrp_role', 'vrp_user_name', 'vrp_user_email'].forEach(function (k) {
+            document.cookie = k + '=; Max-Age=0; path=/';
+            try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) {}
+        });
+        closeDeleteAccountModal();
+        alert('Tài khoản của bạn đã được xóa thành công.');
+        window.location.href = 'login-register.html';
+    } catch (err) {
+        if (errEl) {
+            errEl.hidden = false;
+            errEl.textContent = 'Không thể kết nối máy chủ. Vui lòng thử lại sau.';
+        }
+        if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.textContent = 'Xác nhận xóa tài khoản'; }
+    }
+}
+
 
 // --- Quản lý Popup Menu Mobile / iPad ---
 

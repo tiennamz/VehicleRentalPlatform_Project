@@ -21,6 +21,7 @@ from app.services.user_services import (
     upload_id_card_images,
     upload_driver_license_images,
     upload_user_avatar,
+    delete_my_account,
 )
 from app.utils.response import create_response
 from dependencies.middleware import get_current_user, ensure_owner_or_roles, RoleID
@@ -94,6 +95,26 @@ async def upload_my_avatar_endpoint(
         user_agent=user_agent,
     )
     return create_response(request, status.HTTP_200_OK, "Cập nhật ảnh đại diện thành công", data)
+
+
+@router.delete("/me", status_code=status.HTTP_200_OK)
+def delete_my_account_endpoint(
+    request: Request,
+    reason: Optional[str] = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    ip_address = request.client.host if request.client else None
+    user_agent = request.headers.get("user-agent")
+    data = delete_my_account(
+        db=db,
+        user_id=current_user.user_id,
+        reason=reason,
+        accessor_id=current_user.user_id,
+        ip_address=ip_address,
+        user_agent=user_agent,
+    )
+    return create_response(request, status.HTTP_200_OK, "Đã xóa tài khoản thành công", data)
 
 
 @router.post("/{user_id}/avatar", status_code=status.HTTP_200_OK)

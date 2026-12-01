@@ -33,6 +33,7 @@ from app.services.return_report_services import ensure_return_report_tables
 from app.services.order_surcharge_services import ensure_order_surcharge_table
 from app.services.review_feedback_services import ensure_review_feedback_tables
 from app.services.store_suspension_services import ensure_store_suspension_table
+from app.services.order_reminder_services import send_order_reminders
 import time
 
 app = FastAPI(
@@ -76,6 +77,25 @@ def _auto_cancel_expired_orders():
             db.close()
         time.sleep(30)
 
+
+def _send_order_reminders():
+    while True:
+        db = SessionLocal()
+        try:
+            result = send_order_reminders(db)
+            if result["total"] > 0:
+                print(
+                    f"[ORDER REMINDER] ?? t?o {result['total']} th?ng b?o "
+                    f"(nh?n xe: {result['pickup']}, tr? xe: {result['return']})."
+                )
+        except Exception as e:
+            db.rollback()
+            print(f"[ORDER REMINDER] L?i: {e}")
+        finally:
+            db.close()
+        time.sleep(30)
+
+
 @app.on_event("startup")
 def warm_up_database_pool():
     ensure_handover_report_table()
@@ -86,6 +106,10 @@ def warm_up_database_pool():
     threading.Thread(target=_warm_db_pool, daemon=True).start()
     threading.Thread(
         target=_auto_cancel_expired_orders,
+        daemon=True
+    ).start()
+    threading.Thread(
+        target=_send_order_reminders,
         daemon=True
     ).start()
 

@@ -641,3 +641,90 @@ async def upload_user_avatar(
         "user_id": user.user_id,
         "avatar_url": user.avatar_url,
     }
+
+
+def delete_my_account(
+    db: Session,
+    user_id: int,
+    reason: Optional[str] = None,
+    accessor_id: Optional[int] = None,
+    ip_address: Optional[str] = None,
+    user_agent: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Vô hiệu hóa / xóa tài khoản người dùng khi không còn đơn thuê đang xử lý
+    hoặc khiếu nại chưa giải quyết (Điều khoản 13.2).
+    """
+    from app.models.order import Order
+    from app.models.complaint import Complaint
+
+    user = db.query(User).filter(User.user_id == user_id).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Không tìm thấy tài khoản người dùng.",
+        )
+
+    active_order_statuses = {
+        "Chờ xác nhận",
+        "Chờ cửa hàng xác nhận",
+        "Đã xác nhận",
+        "Đã duyệt",
+        "Chờ thanh toán",
+        "Đang thuê",
+        "Chờ vận hành viên xử lý",
+    }
+    active_order = (
+        db.query(Order)
+        .filter(Order.renter_id == user_id, Order.order_status.in_(active_order_statuses))
+        .first()
+    )
+    if active_order:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Bạn vẫn còn đơn thuê đang xử lý. Vui lòng hoàn tất hoặc hủy đơn trước khi xóa tài khoản.",
+        )
+
+    resolved_complaint_statuses = {"Đã giải quyết", "Đã đóng", "Từ chối"}
+    unresolved_complaint = (
+        db.query(Complaint)
+        .filter(
+            Complaint.user_id == user_id,
+            ~Complaint.complaint_status.in_(resolved_complaint_statuses),
+        )
+        .first()
+    )
+    if unresolved_complaint:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Bạn vẫn còn khiếu nại chưa giải quyết. Vui lòng chờ xử lý xong trước khi xóa tài khoản.",
+        )
+
+    user.status = "Không hoạt động"
+    try:
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Không thể xóa tài khoản: {str(exc)}",
+        ) from exc
+
+    try:
+        record_personal_data_access(
+            db=db,
+            accessor_id=accessor_id or user_id,
+            target_user_id=user_id,
+            data_type="USER_ACCOUNT",
+            action="DELETE",
+            reason=(reason or "").strip() or "Người dùng tự yêu cầu xóa tài khoản",
+            ip_address=ip_address,
+            user_agent=user_agent,
+        )
+    except Exception as log_exc:
+        logger.warning("Could not write audit log for account deletion: %s", log_exc)
+
+    return {
+        "user_id": user.user_id,
+        "status": user.status,
+    }

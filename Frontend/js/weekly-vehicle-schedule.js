@@ -970,7 +970,13 @@ window.showToast = function (msg) {
         }
 
         function selectSlot(date, hour) {
-            var cand = makeSelection(date, clampHour(hour), endOfCa(clampHour(hour)), noteText);
+            var startH = clampHour(hour);
+            var slotStart = new Date(date.getFullYear(), date.getMonth(), date.getDate(), startH, 0, 0);
+            if (slotStart.getTime() <= Date.now()) {
+                alert("Không thể đặt xe cho khung giờ trong quá khứ. Vui lòng chọn từ giờ hiện tại trở đi.");
+                return;
+            }
+            var cand = makeSelection(date, startH, endOfCa(startH), noteText);
             var conflict = bookedBlocks.some(function (b) {
                 return b.dateKey === cand.dateKey && cand.start < b.end && cand.end > b.start;
             });
@@ -986,6 +992,12 @@ window.showToast = function (msg) {
         startSelect.addEventListener("change", function () {
             if (!selection) return;
             var start = parseInt(startSelect.value, 10);
+            var slotStart = new Date(selection.date.getFullYear(), selection.date.getMonth(), selection.date.getDate(), start, 0, 0);
+            if (slotStart.getTime() <= Date.now()) {
+                alert("Không thể chọn giờ nhận xe trong quá khứ.");
+                startSelect.value = PAD(selection.start);
+                return;
+            }
             selection = makeSelection(selection.date, start, selection.end, noteText);
             render();
         });

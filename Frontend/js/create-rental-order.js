@@ -635,7 +635,13 @@ window.showToast = function (msg) {
   function calculateLocalPricing(state) {
     var start = new Date(state.startDate + "T" + state.startHour + ":00");
     var end = new Date(state.endDate + "T" + state.endHour + ":00");
-    if (isNaN(start.getTime()) || isNaN(end.getTime()) || end <= start) {
+    if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+      return { error: "Vui lòng chọn ngày giờ nhận và trả xe hợp lệ." };
+    }
+    if (start.getTime() <= Date.now()) {
+      return { error: "Thời gian nhận xe không được nằm trong quá khứ. Vui lòng chọn giờ từ hiện tại trở đi." };
+    }
+    if (end <= start) {
       return { error: "Thời gian trả xe phải sau thời gian nhận xe." };
     }
     var diffMs = end.getTime() - start.getTime();
@@ -793,8 +799,9 @@ window.showToast = function (msg) {
   if (vehicleId) loadBookedSlotsNotice(vehicleId);
 
   var today = new Date();
+  var todayStr = toDateInputValue(today);
   var defaultStartDate = (params.get("date") || "").slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(defaultStartDate)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(defaultStartDate) || defaultStartDate < todayStr) {
     var tomorrow = new Date(today.getTime() + 86400000);
     defaultStartDate = toDateInputValue(tomorrow);
   }
@@ -803,12 +810,82 @@ window.showToast = function (msg) {
   var rawStartHour = (params.get("hour") || "08:00").slice(0, 5);
   var rawEndHour = (params.get("end") || "12:00").slice(0, 5);
   if (!/^\d{2}:00$/.test(rawStartHour)) rawStartHour = "08:00";
-  if (!/^\d{2}:00$/.test(rawEndHour)) rawEndHour = "08:00";
+  if (!/^\d{2}:00$/.test(rawEndHour)) rawEndHour = "12:00";
 
   buildHourOptions(startHourEl, rawStartHour);
   buildHourOptions(endHourEl, rawEndHour);
-  if (startDateEl) startDateEl.value = defaultStartDate;
-  if (endDateEl) endDateEl.value = defaultEndDate;
+  if (startDateEl) {
+    startDateEl.min = todayStr;
+    startDateEl.value = defaultStartDate;
+  }
+  if (endDateEl) {
+    endDateEl.min = defaultStartDate;
+    endDateEl.value = defaultEndDate;
+  }
+
+  function syncDateAndHourBounds(autoAdvance) {
+    var now = new Date();
+    var nowDateStr = toDateInputValue(now);
+    var curHour = now.getHours();
+
+    if (startDateEl) {
+      startDateEl.min = nowDateStr;
+      if (autoAdvance && (!startDateEl.value || startDateEl.value < nowDateStr)) {
+        startDateEl.value = nowDateStr;
+      }
+    }
+
+    var sDate = startDateEl ? startDateEl.value : nowDateStr;
+    if (startHourEl) {
+      var minStartHour = sDate === nowDateStr ? (curHour + 1) : 6;
+      if (autoAdvance && sDate === nowDateStr && minStartHour > 22 && startDateEl) {
+        var nextDay = new Date(now.getTime() + 86400000);
+        sDate = toDateInputValue(nextDay);
+        startDateEl.value = sDate;
+        minStartHour = 6;
+      }
+      var firstValidStart = null;
+      Array.prototype.forEach.call(startHourEl.options, function (opt) {
+        var h = parseInt(opt.value.slice(0, 2), 10);
+        var disabled = (sDate < nowDateStr) || (sDate === nowDateStr && h <= curHour);
+        opt.disabled = disabled;
+        if (!disabled && firstValidStart === null) firstValidStart = opt.value;
+      });
+      if (autoAdvance && startHourEl.selectedOptions[0] && startHourEl.selectedOptions[0].disabled && firstValidStart) {
+        startHourEl.value = firstValidStart;
+      }
+    }
+
+    if (endDateEl) {
+      endDateEl.min = sDate || nowDateStr;
+      if (autoAdvance && (!endDateEl.value || endDateEl.value < endDateEl.min)) {
+        endDateEl.value = endDateEl.min;
+      }
+    }
+
+    var eDate = endDateEl ? endDateEl.value : sDate;
+    if (endHourEl && startHourEl) {
+      var sHourNum = parseInt((startHourEl.value || "08:00").slice(0, 2), 10);
+      var firstValidEnd = null;
+      Array.prototype.forEach.call(endHourEl.options, function (opt) {
+        var eh = parseInt(opt.value.slice(0, 2), 10);
+        var disabled = (eDate < sDate) || (eDate === sDate && eh <= sHourNum);
+        opt.disabled = disabled;
+        if (!disabled && firstValidEnd === null) firstValidEnd = opt.value;
+      });
+      if (autoAdvance && endHourEl.selectedOptions[0] && endHourEl.selectedOptions[0].disabled) {
+        if (firstValidEnd) {
+          endHourEl.value = firstValidEnd;
+        } else if (endDateEl) {
+          var sDtObj = new Date(sDate + "T00:00:00");
+          var nextEnd = new Date(sDtObj.getTime() + 86400000);
+          endDateEl.value = toDateInputValue(nextEnd);
+          Array.prototype.forEach.call(endHourEl.options, function (opt) { opt.disabled = false; });
+        }
+      }
+    }
+  }
+  syncDateAndHourBounds(true);
 
   var initialNote = params.get("note") || "";
   if (bkNoteEl && initialNote) bkNoteEl.value = initialNote;
@@ -1175,6 +1252,11 @@ window.showToast = function (msg) {
       }
     });
   }
+
+  [startDateEl, startHourEl, endDateEl, endHourEl].forEach(function (node) {
+    if (!node) return;
+    node.addEventListener("change", function () { syncDateAndHourBounds(true); });
+  });
 
   [startDateEl, startHourEl, endDateEl, endHourEl, deliveryAddressEl, deliveryDistanceEl].forEach(function (node) {
     if (!node) return;

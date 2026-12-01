@@ -5,7 +5,7 @@
   <script src="../js/auth-guard.js"></script>
 
 
-  <script src="../js/customer-account.js" defer></script>
+  <script src="../js/customer-account.js?v=20261130b" defer></script>
 
 
 
@@ -284,6 +284,9 @@
 
                         <div class="form-actions">
                             <button type="submit" class="btn-save-profile" id="saveProfileBtn">Lưu thay đổi</button>
+                            <button type="button" class="btn-delete-account" id="openDeleteAccountBtn" onclick="openDeleteAccountModal()">
+                                <i class="fa-solid fa-trash-can"></i> Xóa tài khoản
+                            </button>
                             <span id="profileSaveMessage" class="profile-save-msg" aria-live="polite"></span>
                         </div>
                     </form>
@@ -364,6 +367,38 @@
                     <div class="order-modal-footer">
                         <button class="btn-action" onclick="closeOrderModal()">Quay lại</button>
                         <button class="btn-action btn-cancel" onclick="confirmCancelOrder()">Xác nhận hủy</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MODAL POPUP: Xóa tài khoản -->
+            <div class="order-modal-overlay" id="deleteAccountModal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="deleteAccountModalTitle">
+                <div class="order-modal">
+                    <div class="order-modal-header">
+                        <h2 id="deleteAccountModalTitle" style="color:#dc2626;"><i class="fa-solid fa-triangle-exclamation"></i> Xác nhận xóa tài khoản</h2>
+                        <button type="button" class="order-modal-close" onclick="closeDeleteAccountModal()" aria-label="Đóng">&times;</button>
+                    </div>
+                    <div class="order-modal-body">
+                        <div class="delete-account-warning">
+                            <strong>Lưu ý quan trọng:</strong>
+                            <ul>
+                                <li>Tài khoản sẽ bị vô hiệu hóa và đăng xuất ngay lập tức.</li>
+                                <li>Bạn không thể xóa nếu vẫn còn đơn thuê đang xử lý hoặc khiếu nại chưa giải quyết.</li>
+                            </ul>
+                        </div>
+                        <div class="delete-field">
+                            <label for="deleteAccountReason">Lý do xóa tài khoản (không bắt buộc)</label>
+                            <input type="text" id="deleteAccountReason" class="delete-confirm-input" maxlength="200" placeholder="Ví dụ: Không còn nhu cầu sử dụng...">
+                        </div>
+                        <div class="delete-field">
+                            <label for="deleteAccountConfirmInput">Nhập <strong>XOA</strong> để xác nhận xóa tài khoản <span class="req">*</span></label>
+                            <input type="text" id="deleteAccountConfirmInput" class="delete-confirm-input" placeholder="Nhập XOA" autocomplete="off">
+                        </div>
+                        <p id="deleteAccountError" class="delete-account-error" hidden></p>
+                    </div>
+                    <div class="order-modal-footer">
+                        <button type="button" class="btn-action" onclick="closeDeleteAccountModal()">Hủy</button>
+                        <button type="button" class="btn-action btn-cancel" id="confirmDeleteAccountBtn" onclick="confirmDeleteAccount()" disabled>Xác nhận xóa tài khoản</button>
                     </div>
                 </div>
             </div>
