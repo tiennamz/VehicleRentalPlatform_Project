@@ -18,6 +18,8 @@ from app.routers.store_order_confirmation_routers import router as store_order_c
 from app.routers.order_cancellation_history_routers import router as order_cancellation_history_routers
 from app.routers.handover_confirmation_routers import router as handover_confirmation_routers
 from app.routers.handover_report_routers import router as handover_report_routers
+from app.routers.return_report_routers import router as return_report_routers
+from app.routers.order_surcharge_routers import router as order_surcharge_routers
 from app.routers.reconciliation_routers import router as reconciliation_routers
 from app.routers.favorite_vehicle_routers import router as favorite_vehicle_router
 from app.routers.system_config_routers import router as system_config_routers
@@ -25,6 +27,8 @@ from app.routers.city_analytics_routers import router as city_analytics_routers
 from app.routers.store_user_management_routers import router as store_user_management_routers
 from app.services.order_expiration_services import auto_cancel_expired_orders
 from app.services.handover_report_services import ensure_handover_report_table
+from app.services.return_report_services import ensure_return_report_tables
+from app.services.order_surcharge_services import ensure_order_surcharge_table
 import time
 
 app = FastAPI(
@@ -71,6 +75,8 @@ def _auto_cancel_expired_orders():
 @app.on_event("startup")
 def warm_up_database_pool():
     ensure_handover_report_table()
+    ensure_return_report_tables()
+    ensure_order_surcharge_table()
     threading.Thread(target=_warm_db_pool, daemon=True).start()
     threading.Thread(
         target=_auto_cancel_expired_orders,
@@ -127,6 +133,8 @@ app.include_router(audit_routers)
 app.include_router(order_cancellation_history_routers)
 app.include_router(handover_confirmation_routers)
 app.include_router(handover_report_routers)
+app.include_router(return_report_routers)
+app.include_router(order_surcharge_routers)
 app.include_router(reconciliation_routers)
 app.include_router(booking_eligibility_routers)
 app.include_router(delivery_routers)
