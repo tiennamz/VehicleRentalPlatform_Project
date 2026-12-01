@@ -1,9 +1,12 @@
+import json
 import logging
+import os
 from datetime import datetime
+from pathlib import Path
 from sqlalchemy.orm import Session
 from app.schemas.auth_schemas import RegisterSchema
 from fastapi import HTTPException, status
-from firebase_admin import auth, get_app, initialize_app
+from firebase_admin import auth, credentials, get_app, initialize_app
 from app.core.config import PROJECT_ID
 from app.core.security import create_access_token
 from app.models.user import User
@@ -48,6 +51,31 @@ def register_service(new_user: RegisterSchema, db: Session):
         raise
 
 
+def _resolve_firebase_credential():
+    raw_json = (os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON") or os.getenv("FIREBASE_CREDENTIALS_JSON") or "").strip()
+    if raw_json:
+        try:
+            return credentials.Certificate(json.loads(raw_json))
+        except Exception as exc:
+            logger.warning("Invalid FIREBASE_SERVICE_ACCOUNT_JSON: %s", exc)
+
+    backend_dir = Path(__file__).resolve().parent.parent.parent
+    candidates = []
+    gac = (os.getenv("GOOGLE_APPLICATION_CREDENTIALS") or "").strip()
+    if gac:
+        candidates.append(Path(gac))
+        candidates.append(backend_dir / gac)
+    candidates.append(backend_dir / "firebase-service-account.json")
+
+    for path in candidates:
+        try:
+            if path.is_file():
+                return credentials.Certificate(str(path))
+        except Exception:
+            continue
+    return None
+
+
 def login_service(firebase_id_token: str, db: Session):
     if not PROJECT_ID:
         raise HTTPException(
@@ -55,16 +83,21 @@ def login_service(firebase_id_token: str, db: Session):
             detail='Firebase project ID is not configured'
         )
 
+    cred = _resolve_firebase_credential()
     try:
         firebase_app = get_app()
     except ValueError:
-        firebase_app = initialize_app(options={"projectId": PROJECT_ID})
+        if cred is not None:
+            firebase_app = initialize_app(credential=cred, options={"projectId": PROJECT_ID})
+        else:
+            firebase_app = initialize_app(options={"projectId": PROJECT_ID})
 
+    has_credential = cred is not None or firebase_app.credential.get_credential() is not None
     try:
         firebase_claims = auth.verify_id_token(
             firebase_id_token,
             app=firebase_app,
-            check_revoked=True,
+            check_revoked=bool(has_credential),
             clock_skew_seconds=60
         )
     except (auth.InvalidIdTokenError, auth.UserDisabledError, ValueError) as exc:

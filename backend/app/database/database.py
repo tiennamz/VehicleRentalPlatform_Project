@@ -1,9 +1,21 @@
+import os
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
 
 from app.core.config import DB_PASSWORD, DB_PORT, DB_USER, DB_HOST, DB_NAME
 
+try:
+    import certifi
+    _CA_PATH = certifi.where()
+except Exception:
+    _CA_PATH = None
+
 DATABASE_URL = f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}?ssl_verify_cert=true"
+
+IS_SERVERLESS = bool(os.getenv("VERCEL") or os.getenv("VERCEL_ENV"))
+_CONNECT_ARGS = {"connect_timeout": 15}
+if _CA_PATH:
+    _CONNECT_ARGS["ssl"] = {"ca": _CA_PATH}
 
 engine = create_engine(
     DATABASE_URL,
@@ -15,15 +27,11 @@ engine = create_engine(
     pool_recycle=240,
     
     # 3. Giới hạn số lượng kết nối mở cùng lúc (phù hợp gói Serverless)
-    pool_size=5,
-    max_overflow=10,
+    pool_size=2 if IS_SERVERLESS else 5,
+    max_overflow=3 if IS_SERVERLESS else 10,
     
     # 4. Tăng thời gian chờ kết nối lên 15s (phòng lúc TiDB Serverless đang "thức dậy")
-    connect_args={
-        "connect_timeout": 15,
-        # Giữ nguyên cấu hình SSL của bạn nếu có, ví dụ:
-        # "ssl": {"ca": "đường_dẫn_file_ca.pem"} 
-    }
+    connect_args=_CONNECT_ARGS
 )
 
 Base = declarative_base()

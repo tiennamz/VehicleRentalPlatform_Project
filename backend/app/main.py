@@ -24,23 +24,44 @@ from app.routers.city_analytics_routers import router as city_analytics_routers
 from app.routers.store_user_management_routers import router as store_user_management_routers
 from app.services.order_expiration_services import auto_cancel_expired_orders
 from app.services.order_reminder_services import send_order_reminders
+import os
+import threading
 import time
 
+IS_SERVERLESS = bool(os.getenv("VERCEL") or os.getenv("VERCEL_ENV"))
+
 app = FastAPI(
-    title='Vehicle Rental Platfrom',
-    version='1.0.0'
+    title='Vehicle Rental Platform',
+    version='1.0.0',
+    root_path="/api" if IS_SERVERLESS else "",
 )
+
+
+class StripApiPrefixMiddleware:
+    """Cho phép backend nhận cả route dạng /api/... (Vercel) và /... (local)."""
+
+    def __init__(self, asgi_app):
+        self.asgi_app = asgi_app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") in ("http", "websocket"):
+            path = scope.get("path", "")
+            if path == "/api":
+                scope = dict(scope, path="/", root_path="/api")
+            elif path.startswith("/api/"):
+                scope = dict(scope, path=path[4:], root_path="/api")
+        await self.asgi_app(scope, receive, send)
+
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"], 
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(StripApiPrefixMiddleware)
 
-import os
-import threading
 handle_exception(app)
 
 
@@ -75,12 +96,12 @@ def _send_order_reminders():
             result = send_order_reminders(db)
             if result["total"] > 0:
                 print(
-                    f"[ORDER REMINDER] ?? t?o {result['total']} th?ng b?o "
-                    f"(nh?n xe: {result['pickup']}, tr? xe: {result['return']})."
+                    f"[ORDER REMINDER] Đã tạo {result['total']} thông báo "
+                    f"(nhận xe: {result['pickup']}, trả xe: {result['return']})."
                 )
         except Exception as e:
             db.rollback()
-            print(f"[ORDER REMINDER] L?i: {e}")
+            print(f"[ORDER REMINDER] Lỗi: {e}")
         finally:
             db.close()
         time.sleep(30)
@@ -88,6 +109,9 @@ def _send_order_reminders():
 
 @app.on_event("startup")
 def warm_up_database_pool():
+    if IS_SERVERLESS:
+        # Không spawn daemon thread vòng lặp vô hạn trên môi trường Serverless (Vercel)
+        return
     threading.Thread(target=_warm_db_pool, daemon=True).start()
     threading.Thread(
         target=_auto_cancel_expired_orders,
@@ -104,6 +128,18 @@ if os.getenv("AUTO_CREATE_TABLES", "false").lower() == "true":
         Base.metadata.create_all(bind=engine)
     except Exception as e:
         print(f"Warning: Could not connect to database on startup: {e}")
+
+
+@app.get('/', tags=['Check system'])
+def root_status():
+    return {"status": "ok", "service": "VRP-GO API"}
+
+
+@app.get('/cron/maintenance', tags=['Check system'])
+def run_order_maintenance(db: Session = Depends(get_db)):
+    cancelled = auto_cancel_expired_orders(db)
+    reminders = send_order_reminders(db)
+    return {"cancelled_expired": cancelled, "reminders": reminders}
 
 
 
