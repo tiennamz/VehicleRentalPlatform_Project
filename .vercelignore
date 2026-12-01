@@ -1,0 +1,10 @@
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+docs
+BA
+backend/tests
+backend/sql
+backend/.env
+backend/firebase-service-account.json
