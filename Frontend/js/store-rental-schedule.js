@@ -1008,12 +1008,12 @@ window.__vrpGo = function (href) { location.href = href; };
                     var mappedOrders = sortedOrders.map(function (o) {
                         var sDt = new Date(o.start_time || o.created_at || nowMs);
                         var eDt = new Date(o.end_time || o.start_time || nowMs);
-                        var sDay = pad(sDt.getDate());
-                        var eDay = pad(eDt.getDate());
-                        var mStr = pad(sDt.getMonth() + 1);
+                        var sDay = PAD(sDt.getDate());
+                        var eDay = PAD(eDt.getDate());
+                        var mStr = PAD(sDt.getMonth() + 1);
                         var rangeStr = sDay + "–" + eDay + "/" + mStr + "/" + sDt.getFullYear();
-                        var hourStr = pad(sDt.getHours()) + ":" + pad(sDt.getMinutes());
-                        var endHourStr = pad(eDt.getHours()) + ":" + pad(eDt.getMinutes());
+                        var hourStr = PAD(sDt.getHours()) + ":" + PAD(sDt.getMinutes());
+                        var endHourStr = PAD(eDt.getHours()) + ":" + PAD(eDt.getMinutes());
                         var st = String(o.order_status || o.status || "");
                         var vName = o.vehicle_name || [o.brand, o.model].filter(Boolean).join(" ").trim() || ("Xe #" + o.vehicle_id);
                         var prebookedStatuses = {
@@ -1035,7 +1035,7 @@ window.__vrpGo = function (href) { location.href = href; };
                             plate: o.license_plate || "",
                             range: rangeStr,
                             dateStart: sDt.getFullYear() + "-" + mStr + "-" + sDay,
-                            dateEnd: eDt.getFullYear() + "-" + pad(eDt.getMonth() + 1) + "-" + eDay,
+                            dateEnd: eDt.getFullYear() + "-" + PAD(eDt.getMonth() + 1) + "-" + eDay,
                             status: st === "Hoàn thành" ? "Hoàn tất" : st,
                             hour: hourStr,
                             endHour: endHourStr,
@@ -1117,10 +1117,19 @@ window.__vrpGo = function (href) { location.href = href; };
                     if (!params.get("xe")) {
                         vehicleFilter = displayPreCount > 0 ? "prebooked" : "all";
                     }
-                    var newestActive = mappedOrders.find(function (o) { return o.isPrebooked || o.status === "Đang thuê"; });
-                    anchor = (newestActive && newestActive.dateStart) ? parseKey(newestActive.dateStart) : new Date();
+                    var curWStart = dateKey(weekStart(new Date()));
+                    var curWEnd = dateKey(addDays(weekStart(new Date()), 6));
+                    var hasCurrentWeekOrder = mappedOrders.some(function (o) {
+                        return (o.isPrebooked || o.status === "Đang thuê") && o.dateEnd >= curWStart && o.dateStart <= curWEnd;
+                    });
+                    if (hasCurrentWeekOrder) {
+                        anchor = new Date();
+                    } else {
+                        var newestActive = mappedOrders.find(function (o) { return o.isPrebooked || o.status === "Đang thuê"; });
+                        anchor = (newestActive && newestActive.dateStart) ? parseKey(newestActive.dateStart) : new Date();
+                    }
                 }
-            } catch (e) { /* no-op */ }
+            } catch (e) { console.error("[VRP Schedule] load error:", e); }
 
             render();
         }

@@ -2179,6 +2179,84 @@ body {
     color: #b45309 !important;
 }
 
+/* --- POPUP XÓA TÀI KHOẢN --- */
+.btn-delete-account {
+    padding: 10px 18px;
+    border-radius: 8px;
+    border: 1px solid #fecaca;
+    background: #fef2f2;
+    color: #dc2626;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-delete-account:hover {
+    background: #fee2e2;
+    border-color: #f87171;
+}
+
+.delete-account-warning {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    color: #991b1b;
+    font-size: 13px;
+}
+
+.delete-account-warning ul {
+    margin: 6px 0 0 18px;
+    padding: 0;
+}
+
+.delete-account-warning li {
+    margin-bottom: 4px;
+}
+
+.delete-field {
+    margin-bottom: 12px;
+}
+
+.delete-field label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 6px;
+}
+
+.delete-confirm-input {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+}
+
+.delete-confirm-input:focus {
+    border-color: #dc2626;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
+.delete-account-error {
+    color: #dc2626 !important;
+    font-size: 13px !important;
+    font-weight: 600;
+    margin-top: 6px;
+}
+
+.order-modal-footer .btn-cancel:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
 @keyframes orderModalShow {
     from {
         opacity: 0;

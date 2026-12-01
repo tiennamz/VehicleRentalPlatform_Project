@@ -320,8 +320,18 @@ def calculate_order_pricing(
             .first()
         )
 
-    start_naive = calc_req.start_time.replace(tzinfo=None)
-    end_naive = calc_req.end_time.replace(tzinfo=None)
+    start_naive = calc_req.start_time.astimezone().replace(tzinfo=None) if calc_req.start_time.tzinfo else calc_req.start_time
+    end_naive = calc_req.end_time.astimezone().replace(tzinfo=None) if calc_req.end_time.tzinfo else calc_req.end_time
+    if start_naive <= datetime.now():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Thời gian nhận xe không được nằm trong quá khứ. Vui lòng chọn giờ từ hiện tại trở đi.",
+        )
+    if end_naive <= start_naive:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Thời gian trả xe phải lớn hơn thời gian nhận xe.",
+        )
     elapsed_seconds = round((end_naive - start_naive).total_seconds())
     duration_hours = max(1, math.ceil(elapsed_seconds / 3600))
     duration_days = max(1, math.ceil(elapsed_seconds / 86400))
@@ -429,9 +439,19 @@ def create_rental_order(
             detail=f"Phương tiện hiện ở trạng thái '{vehicle.status}', không thể tạo đơn thuê.",
         )
 
-    # 4. Kiểm tra trùng lịch đặt xe
-    start_naive = order_data.start_time.replace(tzinfo=None)
-    end_naive = order_data.end_time.replace(tzinfo=None)
+    # 4. Kiểm tra thời gian hợp lệ & trùng lịch đặt xe
+    start_naive = order_data.start_time.astimezone().replace(tzinfo=None) if order_data.start_time.tzinfo else order_data.start_time
+    end_naive = order_data.end_time.astimezone().replace(tzinfo=None) if order_data.end_time.tzinfo else order_data.end_time
+    if start_naive <= datetime.now():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Thời gian nhận xe không được nằm trong quá khứ. Vui lòng chọn giờ từ hiện tại trở đi.",
+        )
+    if end_naive <= start_naive:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Thời gian trả xe phải lớn hơn thời gian nhận xe.",
+        )
     conflict_order = (
         db.query(Order)
         .filter(
