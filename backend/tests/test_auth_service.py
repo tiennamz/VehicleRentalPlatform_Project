@@ -29,14 +29,16 @@ class FakeDatabase:
 
 def test_login_issues_token_with_profile_and_roles(monkeypatch):
     user = SimpleNamespace(
+        user_id=1,
         email="renter@example.com",
         fullname="Renter User",
         user_roles=[
             SimpleNamespace(role_id=2, role=SimpleNamespace(role_id=2, role_name="Khách hàng"))
         ]
     )
-    monkeypatch.setattr(auth_services, "FIREBASE_PROJECT_ID", "test-project")
-    monkeypatch.setattr(auth_services, "get_app", lambda: object())
+    monkeypatch.setattr(auth_services, "PROJECT_ID", "test-project")
+    monkeypatch.setattr(auth_services, "_resolve_firebase_credential", lambda: None)
+    monkeypatch.setattr(auth_services, "get_app", lambda: SimpleNamespace(credential=SimpleNamespace(get_credential=lambda: None)))
     monkeypatch.setattr(
         auth_services.auth,
         "verify_id_token",
@@ -61,12 +63,14 @@ def test_login_issues_token_with_profile_and_roles(monkeypatch):
 
 def test_login_defaults_unassigned_users_to_customer(monkeypatch):
     user = SimpleNamespace(
+        user_id=1,
         email="renter@example.com",
         fullname="Renter User",
         user_roles=[]
     )
-    monkeypatch.setattr(auth_services, "FIREBASE_PROJECT_ID", "test-project")
-    monkeypatch.setattr(auth_services, "get_app", lambda: object())
+    monkeypatch.setattr(auth_services, "PROJECT_ID", "test-project")
+    monkeypatch.setattr(auth_services, "_resolve_firebase_credential", lambda: None)
+    monkeypatch.setattr(auth_services, "get_app", lambda: SimpleNamespace(credential=SimpleNamespace(get_credential=lambda: None)))
     monkeypatch.setattr(
         auth_services.auth,
         "verify_id_token",
@@ -87,8 +91,9 @@ def test_login_defaults_unassigned_users_to_customer(monkeypatch):
 
 
 def test_login_rejects_unverified_firebase_email(monkeypatch):
-    monkeypatch.setattr(auth_services, "FIREBASE_PROJECT_ID", "test-project")
-    monkeypatch.setattr(auth_services, "get_app", lambda: object())
+    monkeypatch.setattr(auth_services, "PROJECT_ID", "test-project")
+    monkeypatch.setattr(auth_services, "_resolve_firebase_credential", lambda: None)
+    monkeypatch.setattr(auth_services, "get_app", lambda: SimpleNamespace(credential=SimpleNamespace(get_credential=lambda: None)))
     monkeypatch.setattr(
         auth_services.auth,
         "verify_id_token",

@@ -32,12 +32,17 @@ def login(
     db: Session = Depends(get_db)
 ):
     access_token = login_service(credentials.credentials, db)
+    is_https = (
+        request.url.scheme == "https"
+        or request.headers.get("x-forwarded-proto", "").lower() == "https"
+    )
     response.set_cookie(
         key="access_token",
         value=access_token,
         max_age=7 * 24 * 60 * 60,
         httponly=False,
-        samesite="lax"
+        samesite="none" if is_https else "lax",
+        secure=is_https,
     )
     return create_response(
         request,

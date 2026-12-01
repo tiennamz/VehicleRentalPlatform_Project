@@ -65,7 +65,12 @@ class StripApiPrefixMiddleware:
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        "https://vehiclerentalplatform-two.vercel.app",
+        "http://127.0.0.1:5500",
+        "http://localhost:5500",
+    ],
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -119,8 +124,8 @@ def _send_order_reminders():
 
 @app.on_event("startup")
 def warm_up_database_pool():
-    if IS_SERVERLESS:
-        # Không spawn daemon thread vòng lặp vô hạn trên môi trường Serverless (Vercel)
+    if IS_SERVERLESS or os.getenv("TESTING") == "1":
+        # Không spawn daemon thread vòng lặp vô hạn trên Serverless (Vercel) hoặc khi chạy pytest
         return
     ensure_handover_report_table()
     ensure_return_report_tables()
