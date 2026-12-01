@@ -8,6 +8,7 @@ from app.models.price_table import PriceTable
 from app.models.order import Order
 from app.models.transaction import Transaction
 from app.models.handover_record import HandoverRecord
+from app.models.handover_report import HandoverReport
 from app.models.image import Image
 from app.models.review import Review
 from app.models.complaint import Complaint
